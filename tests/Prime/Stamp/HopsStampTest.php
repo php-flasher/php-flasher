@@ -21,6 +21,11 @@ final class HopsStampTest extends TestCase
         $this->assertSame($initialAmount, $hopsStamp->getAmount());
     }
 
+    public function testNumberOfPagesLeftIsPresented(): void
+    {
+        $this->assertSame(['hops' => 2], (new HopsStamp(2))->toArray());
+    }
+
     public function testZeroHopsThrowsException(): void
     {
         $this->expectException(\InvalidArgumentException::class);

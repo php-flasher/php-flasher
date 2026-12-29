@@ -37,8 +37,10 @@ final readonly class EnvelopeRemovalListener implements EventListenerInterface
             $hopsStamp = $envelope->get(HopsStamp::class);
 
             if ($hopsStamp instanceof HopsStamp && 1 < $hopsStamp->getAmount()) {
-                $envelope->withStamp(new HopsStamp($hopsStamp->getAmount() - 1));
-                $envelopesToKeep[] = $envelope;
+                // Another one: this page still shows the one it was given
+                $next = clone $envelope;
+                $next->withStamp(new HopsStamp($hopsStamp->getAmount() - 1));
+                $envelopesToKeep[] = $next;
                 continue;
             }
 

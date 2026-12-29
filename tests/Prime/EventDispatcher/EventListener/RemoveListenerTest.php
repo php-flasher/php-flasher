@@ -34,6 +34,9 @@ final class RemoveListenerTest extends TestCase
         $eventDispatcher->dispatch($event);
 
         $this->assertEquals([$envelopes[0], $envelopes[2]], $event->getEnvelopesToRemove());
-        $this->assertEquals([$envelopes[1], $envelopes[3]], $event->getEnvelopesToKeep());
+
+        $hops = static fn (Envelope $envelope): ?int => $envelope->get(HopsStamp::class)?->getAmount();
+        $this->assertSame([1, 2], array_map($hops, $event->getEnvelopesToKeep()));
+        $this->assertSame([null, 2, 1, 3], array_map($hops, $envelopes), 'the page shows the notifications as they were');
     }
 }

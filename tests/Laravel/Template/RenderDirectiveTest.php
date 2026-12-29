@@ -223,7 +223,7 @@ final class RenderDirectiveTest extends TestCase
         $app['config']->set('flasher.themes.mine', ['view' => 'notification']);
     }
 
-    #[DataProvider('templateProvider')]
+    #[DataProvider('pageProvider')]
     public function testMessageOfTwoHopsIsShownOnceOnEachPage(string $template): void
     {
         $first = $this->visit($template, fn () => $this->flasher()->hops(2)->success('Saved'));
@@ -234,6 +234,10 @@ final class RenderDirectiveTest extends TestCase
 
         $third = $this->visit($template, path: '/third');
         $this->assertSame([], $this->messages((string) $third->getContent()));
+
+        // Livewire and Turbo do not run a script again when it is the same as one of a page before
+        $scripts = array_map(static fn (TestResponse $page): string => strstr((string) $page->getContent(), 'class="flasher-js"') ?: '', [$first, $second]);
+        $this->assertNotSame($scripts[0], $scripts[1]);
     }
 
     #[DataProvider('templateProvider')]
