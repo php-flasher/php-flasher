@@ -19,6 +19,7 @@
 * fix [Flasher] Mark a response `private` when a nonce is added to it or when it shows a notification.
 * fix [Symfony] Keep the options of a configuration file when another file has a `flasher` section. The second one put the default values back.
 * fix [Symfony] Use the `criteria`, `presenter` and `context` of the `flasher` component. They were ignored.
+* fix [Symfony] Leave the notifications to the next page when the profiler is opened on a site in a folder. The profiler showed them.
 * fix [Symfony] Replace the parameters of a message that has no translation.
 * fix [Flasher] Show a notification that has a `view` when it is added after the template is rendered. It was lost.
 * fix [Flasher] Show a notification of several hops once on each page. A page that prints the notifications in its template, or in two places, showed it twice.

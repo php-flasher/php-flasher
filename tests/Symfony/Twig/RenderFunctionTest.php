@@ -314,7 +314,7 @@ final class RenderFunctionTest extends TestCase
     }
 
     #[DataProvider('componentProvider')]
-    public function testComponentShowsTheMessages(string $template): void
+    public function testComponentShowsTheMessages(string $template, string $tag): void
     {
         $this->boot(components: true);
 
@@ -326,16 +326,44 @@ final class RenderFunctionTest extends TestCase
 
         $this->assertScriptHasTheNonceOfThePolicy($response);
         $this->assertSame(['Saved'], $this->messages((string) $response->getContent()));
+        $this->assertMatchesRegularExpression("~$tag~", (string) $response->getContent());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function componentProvider(): iterable
+    {
+        yield 'tag' => ['<twig:flasher />', '<div\s*>'];
+        yield 'function' => ["{{ component('flasher') }}", '<div\s*>'];
+        yield 'attribute' => ['<twig:flasher class="messages" />', '<div\s+class="messages">'];
+    }
+
+    #[DataProvider('dataPresenterProvider')]
+    public function testComponentShowsThePresentersThatGiveNoText(string $presenter): void
+    {
+        $this->boot(['inject_assets' => false], components: true);
+
+        $response = $this->visit(function () use ($presenter) {
+            $this->flasher()->success('Saved <b>now</b>');
+
+            return $this->page("<twig:flasher presenter=\"$presenter\" />");
+        });
+
+        $this->assertSame(1, preg_match('~<div\b[^>]*>\s*(\{.*\})\s*</div>~', (string) $response->getContent(), $matches));
+        /** @var array{envelopes: list<array{message: string}>} $data */
+        $data = json_decode(html_entity_decode($matches[1]), true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertSame(['Saved <b>now</b>'], array_column($data['envelopes'], 'message'));
+        $this->assertStringNotContainsString('<b>', (string) $response->getContent());
     }
 
     /**
      * @return iterable<string, array{string}>
      */
-    public static function componentProvider(): iterable
+    public static function dataPresenterProvider(): iterable
     {
-        yield 'tag' => ['<twig:flasher />'];
-        yield 'function' => ["{{ component('flasher') }}"];
-        yield 'one property' => ['<twig:flasher :criteria="{limit: 1}" class="messages" />'];
+        yield 'json' => ['json'];
+        yield 'array' => ['array'];
     }
 
     public function testComponentUsesItsProperties(): void

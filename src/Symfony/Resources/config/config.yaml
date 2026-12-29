@@ -24,10 +24,10 @@ flasher:
     # Automatically inject JavaScript and CSS assets into your HTML pages
     inject_assets: true
 
-    # Regular expressions of the paths, with the query, where no asset is injected
+    # Regular expressions of the paths, with the folder of the site and the query, where no asset is injected
     excluded_paths:
-        - '/^\/_profiler/'
-        - '/^\/_fragment/'
+        - '#^[^?]*/_profiler(/|\?|$)#'
+        - '#^[^?]*/_fragment(/|\?|$)#'
 
     # Map Symfony flash message keys to notification types
     flash_bag:

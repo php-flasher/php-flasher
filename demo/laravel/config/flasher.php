@@ -37,7 +37,7 @@ return Configuration::from([
     // Enable message translation using Laravel's translation service
     'translate' => true,
 
-    // URL patterns to exclude from asset injection and flash_bag conversion
+    // Regular expressions of the URLs where no asset is injected (e.g. '#/contact(\?|$)#')
     'excluded_paths' => [],
 
     // Map Laravel flash message keys to notification types

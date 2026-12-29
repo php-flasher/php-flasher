@@ -216,8 +216,8 @@ final class ConfigurationTest extends TestCase
             'translate' => true,
             'inject_assets' => true,
             'excluded_paths' => [
-                '/^\/_profiler/',
-                '/^\/_fragment/',
+                '#^[^?]*/_profiler(/|\?|$)#',
+                '#^[^?]*/_fragment(/|\?|$)#',
             ],
             'filter' => [],
             'presets' => [
@@ -350,5 +350,31 @@ final class ConfigurationTest extends TestCase
         $configuration = new Configuration(new FlasherPlugin());
 
         return $processor->processConfiguration($configuration, $configs);
+    }
+
+    #[DataProvider('pathProvider')]
+    public function testPagesOfTheProfilerAreExcluded(string $path, bool $isExcluded): void
+    {
+        $config = (new Processor())->processConfiguration(new Configuration(new FlasherPlugin()), []);
+        $this->assertIsArray($config['excluded_paths']);
+
+        $matches = array_filter($config['excluded_paths'], static fn (string $pattern): bool => 1 === preg_match($pattern, $path));
+
+        $this->assertSame($isExcluded, [] !== $matches);
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function pathProvider(): iterable
+    {
+        yield 'profiler' => ['/_profiler/abc', true];
+        yield 'profiler with a query' => ['/_profiler?limit=1', true];
+        yield 'profiler of a site in a folder' => ['/shop/_profiler/abc', true];
+        yield 'profiler with the front controller' => ['/index.php/_profiler/abc', true];
+        yield 'fragment' => ['/_fragment?_path=x', true];
+        yield 'page that names it in its query' => ['/contact?from=/_profiler/abc', false];
+        yield 'page whose name begins the same' => ['/_profilers', false];
+        yield 'page' => ['/contact', false];
     }
 }

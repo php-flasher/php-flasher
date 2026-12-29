@@ -63,8 +63,8 @@ final readonly class Configuration implements ConfigurationInterface
                 ->arrayNode('excluded_paths')
                     ->info('Regular expressions of the paths where no asset is injected')
                     ->defaultValue([
-                        '/^\/_profiler/',
-                        '/^\/_fragment/',
+                        '#^[^?]*/_profiler(/|\?|$)#',
+                        '#^[^?]*/_fragment(/|\?|$)#',
                     ])
                     ->scalarPrototype()->end()
                 ->end()
