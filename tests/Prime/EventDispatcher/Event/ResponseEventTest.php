@@ -19,5 +19,16 @@ final class ResponseEventTest extends TestCase
         $event->setResponse('{"foo": "baz"}');
 
         $this->assertSame('{"foo": "baz"}', $event->getResponse());
+        $this->assertSame([], $event->getContext());
+        $this->assertSame('', $event->getNonceAttribute());
+    }
+
+    public function testNonceAttributeIsEscaped(): void
+    {
+        $event = new ResponseEvent('', 'html', ['csp_script_nonce' => "a'><b>"]);
+
+        $this->assertSame(['csp_script_nonce' => "a'><b>"], $event->getContext());
+        $this->assertSame(" nonce='a&apos;&gt;&lt;b&gt;'", $event->getNonceAttribute());
+        $this->assertSame('', (new ResponseEvent('', 'html', ['csp_script_nonce' => null]))->getNonceAttribute());
     }
 }

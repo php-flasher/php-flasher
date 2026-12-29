@@ -31,9 +31,16 @@ final readonly class LivewireListener implements EventListenerInterface
         }
 
         // Inject the Noty-Livewire bridge JavaScript
-        $response .= <<<'JAVASCRIPT'
-<script type="text/javascript" class="flasher-noty-livewire-js">
+        $response .= \sprintf(<<<'JAVASCRIPT'
+<script type="text/javascript" class="flasher-noty-livewire-js"%s>
     (function() {
+        const listening = Symbol.for('flasher.noty.livewire');
+
+        if (window[listening]) {
+            return;
+        }
+
+        window[listening] = true;
         const events = ['flasher:noty:show', 'flasher:noty:click', 'flasher:noty:close', 'flasher:noty:hover'];
 
         events.forEach(function(eventName) {
@@ -63,7 +70,7 @@ final readonly class LivewireListener implements EventListenerInterface
         });
     })();
 </script>
-JAVASCRIPT;
+JAVASCRIPT, $event->getNonceAttribute());
 
         $event->setResponse($response);
     }

@@ -31,41 +31,50 @@ final readonly class LivewireListener implements EventListenerInterface
         }
 
         // Inject the SweetAlert-Livewire bridge JavaScript
-        $response .= <<<'JAVASCRIPT'
-<script type="text/javascript" class="flasher-sweetalert-promise-js">
-    window.addEventListener('flasher:sweetalert:promise', function (event) {
-        if (typeof Livewire === 'undefined') {
-            console.error('Livewire is not defined.');
+        $response .= \sprintf(<<<'JAVASCRIPT'
+<script type="text/javascript" class="flasher-sweetalert-promise-js"%s>
+    (function() {
+        const listening = Symbol.for('flasher.sweetalert.livewire');
+
+        if (window[listening]) {
             return;
         }
 
-        const { detail } = event;
-        const { envelope, promise } = detail;
-        const { context } = envelope;
+        window[listening] = true;
+        window.addEventListener('flasher:sweetalert:promise', function (event) {
+            if (typeof Livewire === 'undefined') {
+                console.error('Livewire is not defined.');
+                return;
+            }
 
-        if (!context.livewire?.id) {
-            return;
-        }
+            const { detail } = event;
+            const { envelope, promise } = detail;
+            const { context } = envelope;
 
-        const { livewire: { id: componentId } } = context;
-        const component = Livewire.all().find(c => c.id === componentId);
+            if (!context.livewire?.id) {
+                return;
+            }
 
-        if (!component) {
-            console.error('Livewire component not found');
-            return;
-        }
+            const { livewire: { id: componentId } } = context;
+            const component = Livewire.all().find(c => c.id === componentId);
 
-        const dispatchToLivewire = (eventName) => {
-            Livewire.dispatchTo(component.name, eventName, { payload: detail });
-        }
+            if (!component) {
+                console.error('Livewire component not found');
+                return;
+            }
 
-        dispatchToLivewire('sweetalert:event');
-        promise.isConfirmed && dispatchToLivewire('sweetalert:confirmed');
-        promise.isDenied && dispatchToLivewire('sweetalert:denied');
-        promise.isDismissed && dispatchToLivewire('sweetalert:dismissed');
-    }, false);
+            const dispatchToLivewire = (eventName) => {
+                Livewire.dispatchTo(component.name, eventName, { payload: detail });
+            };
+
+            dispatchToLivewire('sweetalert:event');
+            promise.isConfirmed && dispatchToLivewire('sweetalert:confirmed');
+            promise.isDenied && dispatchToLivewire('sweetalert:denied');
+            promise.isDismissed && dispatchToLivewire('sweetalert:dismissed');
+        }, false);
+    })();
 </script>
-JAVASCRIPT;
+JAVASCRIPT, $event->getNonceAttribute());
 
         $event->setResponse($response);
     }

@@ -31,9 +31,16 @@ final readonly class ThemeLivewireListener implements EventListenerInterface
         }
 
         // Inject the Theme-Livewire bridge JavaScript
-        $response .= <<<'JAVASCRIPT'
-<script type="text/javascript" class="flasher-theme-livewire-js">
+        $response .= \sprintf(<<<'JAVASCRIPT'
+<script type="text/javascript" class="flasher-theme-livewire-js"%s>
     (function() {
+        const listening = Symbol.for('flasher.theme.livewire');
+
+        if (window[listening]) {
+            return;
+        }
+
+        window[listening] = true;
         window.addEventListener('flasher:theme:click', function(event) {
             if (typeof Livewire === 'undefined') {
                 return;
@@ -56,7 +63,6 @@ final readonly class ThemeLivewireListener implements EventListenerInterface
 
             Livewire.dispatchTo(component.name, 'theme:click', { payload: detail });
 
-            // Also dispatch theme-specific event
             const plugin = envelope.metadata?.plugin || '';
             let themeName = plugin;
             if (plugin.startsWith('theme.')) {
@@ -68,7 +74,7 @@ final readonly class ThemeLivewireListener implements EventListenerInterface
         }, false);
     })();
 </script>
-JAVASCRIPT;
+JAVASCRIPT, $event->getNonceAttribute());
 
         $event->setResponse($response);
     }

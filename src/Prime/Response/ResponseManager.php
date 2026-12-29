@@ -55,7 +55,7 @@ final class ResponseManager implements ResponseManagerInterface
         $response = $this->createResponse($event->getEnvelopes(), $context);
         $response = $this->presentResponse($response, $presenter);
 
-        $event = new ResponseEvent($response, $presenter);
+        $event = new ResponseEvent($response, $presenter, $context);
         $this->eventDispatcher->dispatch($event);
 
         return $event->getResponse();

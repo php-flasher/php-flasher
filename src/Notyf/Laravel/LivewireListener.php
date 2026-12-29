@@ -31,9 +31,16 @@ final readonly class LivewireListener implements EventListenerInterface
         }
 
         // Inject the Notyf-Livewire bridge JavaScript
-        $response .= <<<'JAVASCRIPT'
-<script type="text/javascript" class="flasher-notyf-livewire-js">
+        $response .= \sprintf(<<<'JAVASCRIPT'
+<script type="text/javascript" class="flasher-notyf-livewire-js"%s>
     (function() {
+        const listening = Symbol.for('flasher.notyf.livewire');
+
+        if (window[listening]) {
+            return;
+        }
+
+        window[listening] = true;
         const events = ['flasher:notyf:click', 'flasher:notyf:dismiss'];
 
         events.forEach(function(eventName) {
@@ -63,7 +70,7 @@ final readonly class LivewireListener implements EventListenerInterface
         });
     })();
 </script>
-JAVASCRIPT;
+JAVASCRIPT, $event->getNonceAttribute());
 
         $event->setResponse($response);
     }
