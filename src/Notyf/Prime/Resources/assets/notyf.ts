@@ -8,11 +8,10 @@ import 'notyf/notyf.min.css'
 
 export default class NotyfPlugin extends AbstractPlugin {
     private notyf?: Notyf
+    private lastOptions?: Options
 
     public renderEnvelopes(envelopes: Envelope[]): void {
-        if (!this.notyf) {
-            this.initializeNotyf()
-        }
+        this.initializeNotyf()
 
         envelopes.forEach((envelope) => {
             try {
@@ -78,17 +77,27 @@ export default class NotyfPlugin extends AbstractPlugin {
             },
         })
 
-        this.notyf = this.notyf || new Notyf(notyfOptions)
+        if (!this.hasContainer()) {
+            this.lastOptions = options
+            this.notyf = new Notyf(notyfOptions)
+        }
     }
 
     private initializeNotyf(): void {
-        if (!this.notyf) {
-            this.renderOptions({
+        if (!this.hasContainer()) {
+            this.renderOptions(this.lastOptions ?? {
                 duration: 10000,
                 position: { x: 'right', y: 'top' },
                 dismissible: true,
             })
         }
+    }
+
+    // Turbo and Livewire replace the body of the page, with the container that Notyf added to it
+    private hasContainer(): boolean {
+        const view = (this.notyf as unknown as { view?: { container?: { isConnected?: boolean } } } | undefined)?.view
+
+        return this.notyf !== undefined && view?.container?.isConnected !== false
     }
 
     private addTypeIfNotExists(types: any[], newType: any): void {

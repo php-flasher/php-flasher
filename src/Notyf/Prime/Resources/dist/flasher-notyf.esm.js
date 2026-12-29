@@ -508,9 +508,7 @@ var Notyf = function () {
 
 class NotyfPlugin extends AbstractPlugin {
     renderEnvelopes(envelopes) {
-        if (!this.notyf) {
-            this.initializeNotyf();
-        }
+        this.initializeNotyf();
         envelopes.forEach((envelope) => {
             var _a;
             try {
@@ -565,16 +563,25 @@ class NotyfPlugin extends AbstractPlugin {
                 tagName: 'i',
             },
         });
-        this.notyf = this.notyf || new Notyf(notyfOptions);
+        if (!this.hasContainer()) {
+            this.lastOptions = options;
+            this.notyf = new Notyf(notyfOptions);
+        }
     }
     initializeNotyf() {
-        if (!this.notyf) {
-            this.renderOptions({
+        var _a;
+        if (!this.hasContainer()) {
+            this.renderOptions((_a = this.lastOptions) !== null && _a !== void 0 ? _a : {
                 duration: 10000,
                 position: { x: 'right', y: 'top' },
                 dismissible: true,
             });
         }
+    }
+    hasContainer() {
+        var _a, _b;
+        const view = (_a = this.notyf) === null || _a === void 0 ? void 0 : _a.view;
+        return this.notyf !== undefined && ((_b = view === null || view === void 0 ? void 0 : view.container) === null || _b === void 0 ? void 0 : _b.isConnected) !== false;
     }
     addTypeIfNotExists(types, newType) {
         const exists = types.some((type) => type.type === newType.type);
