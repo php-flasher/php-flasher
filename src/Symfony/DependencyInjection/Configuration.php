@@ -20,23 +20,19 @@ final readonly class Configuration implements ConfigurationInterface
         $treeBuilder = new TreeBuilder($this->plugin->getName());
         $rootNode = $treeBuilder->getRootNode();
 
-        $this->normalizeConfig($rootNode);
-
         $this->addGeneralSection($rootNode);
         $this->addFlashBagSection($rootNode);
         $this->addPresetsSection($rootNode);
         $this->addPluginsSection($rootNode);
         $this->addThemesSection($rootNode);
 
-        return $treeBuilder;
-    }
-
-    private function normalizeConfig(ArrayNodeDefinition $rootNode): void
-    {
+        // Once the files are merged: in each of them, the defaults would replace what the previous ones say
         $rootNode
-            ->beforeNormalization()
-                ->always(fn ($v): array => $this->plugin->normalizeConfig($v))
+            ->validate()
+                ->always(fn (array $config): array => $this->plugin->normalizeConfig($config))
             ->end();
+
+        return $treeBuilder;
     }
 
     private function addGeneralSection(ArrayNodeDefinition $rootNode): void
@@ -61,11 +57,11 @@ final readonly class Configuration implements ConfigurationInterface
                     ->defaultTrue()
                 ->end()
                 ->booleanNode('translate')
-                    ->info('Enable message translation')
+                    ->info('Has no effect: messages are translated when a translation exists')
                     ->defaultTrue()
                 ->end()
                 ->arrayNode('excluded_paths')
-                    ->info('URL patterns to exclude from asset injection and flash_bag conversion')
+                    ->info('Regular expressions of the paths where no asset is injected')
                     ->defaultValue([
                         '/^\/_profiler/',
                         '/^\/_fragment/',
@@ -78,16 +74,20 @@ final readonly class Configuration implements ConfigurationInterface
                 ->end()
                 ->arrayNode('scripts')
                     ->info('Additional JavaScript files')
+                    ->beforeNormalization()->always($this->toList(...))->end()
                     ->performNoDeepMerging()
+                    ->defaultValue($this->plugin->getScripts())
                     ->scalarPrototype()->end()
                 ->end()
                 ->arrayNode('styles')
                     ->info('CSS files to style notifications')
+                    ->beforeNormalization()->always($this->toList(...))->end()
                     ->performNoDeepMerging()
+                    ->defaultValue((array) $this->plugin->getStyles())
                     ->scalarPrototype()->end()
                 ->end()
                 ->arrayNode('options')
-                    ->info('Global notification options')
+                    ->info('Options of the default theme, the ones of a library go in "plugins"')
                     ->variablePrototype()->end()
                 ->end()
             ->end();
@@ -113,6 +113,10 @@ final readonly class Configuration implements ConfigurationInterface
                     ->info('Notification presets (optional)')
                     ->useAttributeAsKey('name')
                     ->arrayPrototype()
+                        ->beforeNormalization()
+                            ->ifString()
+                            ->then(static fn (string $message): array => ['message' => $message])
+                        ->end()
                         ->children()
                             ->scalarNode('type')
                                 ->info('Notification type (e.g., "success", "error")')
@@ -148,11 +152,13 @@ final readonly class Configuration implements ConfigurationInterface
                             ->end()
                             ->arrayNode('styles')
                                 ->info('CSS files for the plugin')
+                                ->beforeNormalization()->always($this->toList(...))->end()
                                 ->performNoDeepMerging()
                                 ->scalarPrototype()->end()
                             ->end()
                             ->arrayNode('scripts')
                                 ->info('JavaScript files for the plugin')
+                                ->beforeNormalization()->always($this->toList(...))->end()
                                 ->performNoDeepMerging()
                                 ->scalarPrototype()->end()
                             ->end()
@@ -176,15 +182,16 @@ final readonly class Configuration implements ConfigurationInterface
                     ->useAttributeAsKey('name')
                     ->arrayPrototype()
                         ->children()
-                            ->arrayNode('styles')
+                            // An array node would be empty when it is not set, and the files of the theme would be lost
+                            ->variableNode('styles')
                                 ->info('CSS files for the theme')
-                                ->performNoDeepMerging()
-                                ->scalarPrototype()->end()
+                                ->beforeNormalization()->always($this->toList(...))->end()
+                                ->validate()->ifTrue($this->isNotAListOfFiles(...))->thenInvalid('Expected a list of files, got %s.')->end()
                             ->end()
-                            ->arrayNode('scripts')
+                            ->variableNode('scripts')
                                 ->info('JavaScript files for the theme')
-                                ->performNoDeepMerging()
-                                ->scalarPrototype()->end()
+                                ->beforeNormalization()->always($this->toList(...))->end()
+                                ->validate()->ifTrue($this->isNotAListOfFiles(...))->thenInvalid('Expected a list of files, got %s.')->end()
                             ->end()
                             ->arrayNode('options')
                                 ->info('Theme-specific options')
@@ -194,5 +201,21 @@ final readonly class Configuration implements ConfigurationInterface
                     ->end()
                 ->end()
             ->end();
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function toList(mixed $files): array
+    {
+        return (array) $files;
+    }
+
+    /**
+     * @param array<array-key, mixed> $files
+     */
+    private function isNotAListOfFiles(array $files): bool
+    {
+        return array_filter($files, is_string(...)) !== $files;
     }
 }

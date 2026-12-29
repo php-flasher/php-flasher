@@ -24,7 +24,7 @@ flasher:
     # Automatically inject JavaScript and CSS assets into your HTML pages
     inject_assets: true
 
-    # URL patterns to exclude from asset injection and flash_bag conversion
+    # Regular expressions of the paths where no asset is injected
     excluded_paths:
         - '/^\/_profiler/'
         - '/^\/_fragment/'

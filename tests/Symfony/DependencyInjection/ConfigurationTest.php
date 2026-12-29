@@ -6,7 +6,9 @@ namespace Flasher\Tests\Symfony\DependencyInjection;
 
 use Flasher\Prime\Plugin\FlasherPlugin;
 use Flasher\Symfony\DependencyInjection\Configuration;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\Definition\Processor;
 
 final class ConfigurationTest extends TestCase
@@ -254,8 +256,86 @@ final class ConfigurationTest extends TestCase
         $this->assertEquals($expectedConfig, $processedConfig);
     }
 
+    public function testSecondFileChangesOnlyWhatItSays(): void
+    {
+        $first = [
+            'default' => 'toastr',
+            'main_script' => '/build/flasher.js',
+            'public_path' => '/app',
+            'inject_assets' => false,
+            'styles' => ['/build/flasher.css'],
+            'options' => ['timeout' => 1000, 'position' => 'top-left'],
+            'filter' => ['limit' => 5],
+            'excluded_paths' => ['#^/admin#'],
+            'flash_bag' => ['success' => ['done']],
+            'presets' => ['created' => ['type' => 'info', 'message' => 'Mine'], 'sent' => 'Sent'],
+            'plugins' => ['toastr' => ['scripts' => ['/build/toastr.js'], 'options' => ['closeButton' => true]]],
+            'themes' => ['amber' => ['styles' => ['/build/amber.css']], 'mine' => ['scripts' => '/build/mine.js']],
+        ];
+
+        $expected = $this->processConfiguration([$first]);
+        $this->assertSame('Mine', $expected['presets']['created']['message']);
+        $this->assertSame(['/build/amber.css'], $expected['themes']['amber']['styles']);
+
+        $this->assertEquals($expected, $this->processConfiguration([$first, []]));
+
+        $config = $this->processConfiguration([$first, [
+            'options' => ['timeout' => 2000],
+            'presets' => ['archived' => ['message' => 'Archived']],
+            'themes' => ['amber' => ['scripts' => []]],
+        ]]);
+
+        $expected['options']['timeout'] = 2000;
+        $expected['plugins']['flasher']['options']['timeout'] = 2000;
+        $expected['presets']['archived'] = ['type' => 'info', 'message' => 'Archived', 'options' => []];
+        $expected['themes']['amber']['scripts'] = [];
+
+        $this->assertEquals($expected, $config);
+    }
+
     /**
-     * @param array<string, mixed> $configs
+     * @param array<string, mixed>|null $config
+     * @param array<string, mixed>      $expected
+     */
+    #[DataProvider('shortFormProvider')]
+    public function testShortForms(?array $config, array $expected): void
+    {
+        $this->assertEquals($this->processConfiguration([$expected]), $this->processConfiguration([$config]));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>|null, array<string, mixed>}>
+     */
+    public static function shortFormProvider(): iterable
+    {
+        yield 'nothing' => [null, []];
+        yield 'one file' => [['scripts' => '/a.js', 'styles' => '/a.css'], ['scripts' => ['/a.js'], 'styles' => ['/a.css']]];
+        yield 'files of a plugin' => [
+            ['plugins' => ['noty' => ['scripts' => '/a.js', 'styles' => '/a.css']]],
+            ['plugins' => ['noty' => ['scripts' => ['/a.js'], 'styles' => ['/a.css']]]],
+        ];
+        yield 'files of a theme' => [
+            ['themes' => ['mine' => ['scripts' => '/a.js', 'styles' => '/a.css']]],
+            ['themes' => ['mine' => ['scripts' => ['/a.js'], 'styles' => ['/a.css']]]],
+        ];
+        yield 'message of a preset' => [['presets' => ['sent' => 'Sent']], ['presets' => ['sent' => ['message' => 'Sent']]]];
+        yield 'list of presets' => [
+            ['presets' => [['name' => 'created', 'type' => 'info', 'message' => 'Mine']]],
+            ['presets' => ['created' => ['type' => 'info', 'message' => 'Mine']]],
+        ];
+        yield 'default flash bag' => [['flash_bag' => true], []];
+    }
+
+    public function testFilesOfAThemeAreStrings(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('flasher.themes.mine.scripts');
+
+        $this->processConfiguration([['themes' => ['mine' => ['scripts' => [['/a.js']]]]]]);
+    }
+
+    /**
+     * @param array<array-key, array<string, mixed>|null> $configs
      *
      * @return array<string, mixed>
      */

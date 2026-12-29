@@ -10,8 +10,18 @@ use Symfony\Component\HttpKernel\Kernel;
 
 final class FlasherKernel extends Kernel
 {
-    public function __construct()
+    /**
+     * @var array<array-key, array<string, mixed>>
+     */
+    private readonly array $configs;
+
+    /**
+     * @param array<string, mixed> ...$configs what each configuration file of the application says of PHPFlasher
+     */
+    public function __construct(array ...$configs)
     {
+        $this->configs = $configs;
+
         parent::__construct('test', true);
     }
 
@@ -54,6 +64,10 @@ final class FlasherKernel extends Kernel
             'debug' => true,
             'strict_variables' => true,
         ]);
+
+        foreach ($this->configs as $config) {
+            $container->loadFromExtension('flasher', $config);
+        }
     }
 
     public function getProjectDir(): string
@@ -63,7 +77,7 @@ final class FlasherKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir().'/cache'.spl_object_hash($this);
+        return sys_get_temp_dir().'/cache'.spl_object_hash($this).md5(serialize($this->configs));
     }
 
     public function getLogDir(): string
