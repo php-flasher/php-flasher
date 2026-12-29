@@ -369,6 +369,38 @@ describe('Flasher', () => {
             expect(plugin.envelopes[0].options.position).toBe('top-right')
         })
 
+        it.each([
+            ['$el => $el + 1', 2],
+            ['_value => _value + 1', 2],
+            ['asyncValue => asyncValue + 1', 2],
+            ['value => { return value + 1 }', 2],
+            ['value => value >= 1', true],
+        ])('should pass the argument to "%s"', async (transform, expected) => {
+            const plugin = new MockPlugin()
+            flasher.addPlugin('test', plugin)
+
+            await flasher.render({
+                envelopes: [{ type: 'success', message: 'Test', title: 'Test', options: { transform }, metadata: { plugin: 'test' } }],
+            })
+
+            expect((plugin.envelopes[0].options.transform as (x: number) => unknown)(1)).toBe(expected)
+        })
+
+        it.each([
+            'Buy now => 50% off',
+            'Step 1 => Step 2',
+            '<b>Menu</b> => Save',
+        ])('should keep the text "%s" as text', async (text) => {
+            const plugin = new MockPlugin()
+            flasher.addPlugin('test', plugin)
+
+            await flasher.render({
+                envelopes: [{ type: 'success', message: 'Test', title: 'Test', options: { text }, metadata: { plugin: 'test' } }],
+            })
+
+            expect(plugin.envelopes[0].options.text).toBe(text)
+        })
+
         it('should leave non-string values unchanged', async () => {
             const plugin = new MockPlugin()
             flasher.addPlugin('test', plugin)
