@@ -302,7 +302,7 @@ final class FlasherPlugin extends Plugin
         $config['translate'] = \array_key_exists('translate', $config) ? $config['translate'] : true;
         $config['inject_assets'] = \array_key_exists('inject_assets', $config) ? $config['inject_assets'] : true;
         $config['filter'] = \array_key_exists('filter', $config) ? $config['filter'] : [];
-        $config['presets'] = \array_key_exists('presets', $config) ? $config['presets'] : $defaultPresets;
+        $config['presets'] = ($config['presets'] ?? []) + $defaultPresets;
 
         return $config;
     }

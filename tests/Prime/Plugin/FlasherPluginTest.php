@@ -291,6 +291,24 @@ final class FlasherPluginTest extends TestCase
         $this->assertSame('info', $config['presets']['my_preset']['type']);
     }
 
+    public function testPresetsOfTheApplicationAreAddedToTheDefaultOnes(): void
+    {
+        $presets = (new FlasherPlugin())->normalizeConfig([
+            'presets' => [
+                'entity_saved' => 'The entity was saved',
+                'created' => ['type' => 'info', 'message' => 'Done'],
+            ],
+        ])['presets'];
+
+        $names = array_keys($presets);
+        sort($names);
+
+        $this->assertSame(['created', 'deleted', 'entity_saved', 'saved', 'updated'], $names);
+        $this->assertSame('Done', $presets['created']['message']);
+        $this->assertSame('info', $presets['created']['type']);
+        $this->assertSame('The resource was deleted', $presets['deleted']['message']);
+    }
+
     public function testNormalizeConfigWithCustomDefault(): void
     {
         $plugin = new FlasherPlugin();
