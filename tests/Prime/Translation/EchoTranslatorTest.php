@@ -45,6 +45,9 @@ final class EchoTranslatorTest extends TestCase
         $this->assertSame('Your name was saved, Ada', $this->translator->translate('Your name was saved, :name', ['name' => 'Ada']));
         $this->assertSame('50 of 100', $this->translator->translate('%done% of {all}', ['%done%' => 50, '{all}' => 100]));
         $this->assertSame('Ada Lovelace', $this->translator->translate(':name_full', ['name' => 'Ada', 'name_full' => 'Ada Lovelace']));
+        $this->assertSame('Your e-mail is a@b.c, Zoé', $this->translator->translate('Your e-mail is :e-mail, :prénom', ['e-mail' => 'a@b.c', 'prénom' => 'Zoé']));
+        $this->assertSame('Order 12', $this->translator->translate('Order :order.id', ['order.id' => 12]));
+        $this->assertSame('Hello Ada, #7', $this->translator->translate('Hello @user, #id', ['@user' => 'Ada', '#id' => '#7']));
     }
 
     /**

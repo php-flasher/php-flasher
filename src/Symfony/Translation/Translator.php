@@ -18,14 +18,14 @@ final readonly class Translator implements TranslatorInterface
     public function translate(string $id, array $parameters = [], ?string $locale = null): string
     {
         if (!$this->translator instanceof TranslatorBagInterface) {
-            return $this->translator->trans($id, $parameters, 'flasher', $locale);
+            return $this->translator->trans($id, $this->addPlaceholders($parameters), 'flasher', $locale);
         }
 
         $catalogue = $this->translator->getCatalogue($locale);
 
         foreach (['flasher', 'messages'] as $domain) {
             if ($catalogue->has($id, $domain)) {
-                return $this->translator->trans($id, $parameters, $domain, $locale);
+                return $this->translator->trans($id, $this->addPlaceholders($parameters), $domain, $locale);
             }
         }
 
@@ -39,5 +39,21 @@ final readonly class Translator implements TranslatorInterface
         }
 
         return class_exists(\Locale::class) ? \Locale::getDefault() : 'en';
+    }
+
+    /**
+     * The name alone stays beside its placeholder: it is the one of an ICU message.
+     *
+     * @param array<string, mixed> $parameters
+     *
+     * @return array<string, mixed>
+     */
+    private function addPlaceholders(array $parameters): array
+    {
+        foreach ($parameters as $name => $value) {
+            $parameters[EchoTranslator::getPlaceholder((string) $name)] = $value;
+        }
+
+        return $parameters;
     }
 }

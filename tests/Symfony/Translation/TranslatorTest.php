@@ -6,7 +6,9 @@ namespace Flasher\Tests\Symfony\Translation;
 
 use Flasher\Symfony\Translation\Translator;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Translation\Loader\ArrayLoader;
 use Symfony\Component\Translation\MessageCatalogueInterface;
 use Symfony\Component\Translation\Translator as SymfonyTranslator;
 use Symfony\Component\Translation\TranslatorBagInterface;
@@ -20,7 +22,7 @@ final class TranslatorTest extends TestCase
     {
         $symfonyTranslatorMock = \Mockery::mock(SymfonyTranslatorInterface::class);
         $symfonyTranslatorMock->expects('trans')
-            ->with('key', ['some_param' => 1], 'flasher', null)
+            ->with('key', ['some_param' => 1, ':some_param' => 1], 'flasher', null)
             ->andReturns('translation');
 
         $translator = new Translator($symfonyTranslatorMock);
@@ -45,7 +47,7 @@ final class TranslatorTest extends TestCase
 
         $symfonyTranslatorMock = \Mockery::mock(SymfonyTranslatorInterface::class, TranslatorBagInterface::class);
         $symfonyTranslatorMock->expects('getCatalogue')->with(null)->andReturns($messageCatalogMock);
-        $symfonyTranslatorMock->expects('trans')->with('key', ['some_param' => 1], 'flasher', null)->andReturns('translation');
+        $symfonyTranslatorMock->expects('trans')->with('key', ['some_param' => 1, ':some_param' => 1], 'flasher', null)->andReturns('translation');
 
         $translator = new Translator($symfonyTranslatorMock);
         $this->assertSame('translation', $translator->translate('key', ['some_param' => 1]));
@@ -59,7 +61,7 @@ final class TranslatorTest extends TestCase
 
         $symfonyTranslatorMock = \Mockery::mock(SymfonyTranslatorInterface::class, TranslatorBagInterface::class);
         $symfonyTranslatorMock->expects('getCatalogue')->with(null)->andReturns($messageCatalogMock);
-        $symfonyTranslatorMock->expects('trans')->with('key', ['some_param' => 1], 'messages', null)->andReturns('translation from messages');
+        $symfonyTranslatorMock->expects('trans')->with('key', ['some_param' => 1, ':some_param' => 1], 'messages', null)->andReturns('translation from messages');
 
         $translator = new Translator($symfonyTranslatorMock);
         $this->assertSame('translation from messages', $translator->translate('key', ['some_param' => 1]));
@@ -83,6 +85,28 @@ final class TranslatorTest extends TestCase
         $translator = new Translator(new SymfonyTranslator('en'));
 
         $this->assertSame('Welcome back, Ada! () :roles', $translator->translate('Welcome back, :name! (:day) :roles', [':name' => 'Ada', ':day' => null, ':roles' => ['admin']]));
+    }
+
+    #[DataProvider('translatedMessageProvider')]
+    public function testParametersAreTheSameOnceTheMessageIsTranslated(string $domain, string $translation, string $parameter): void
+    {
+        $symfonyTranslator = new SymfonyTranslator('fr');
+        $symfonyTranslator->addLoader('array', new ArrayLoader());
+        $symfonyTranslator->addResource('array', ['Welcome back, :name!' => $translation], 'fr', $domain);
+
+        $this->assertSame('Bonjour Ada', (new Translator($symfonyTranslator))->translate('Welcome back, :name!', [$parameter => 'Ada']));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function translatedMessageProvider(): iterable
+    {
+        yield 'name' => ['flasher', 'Bonjour :name', 'name'];
+        yield 'name, in the messages of the application' => ['messages', 'Bonjour :name', 'name'];
+        yield 'name with its mark' => ['flasher', 'Bonjour :name', ':name'];
+        yield 'name between two marks' => ['flasher', 'Bonjour %name%', '%name%'];
+        yield 'name in an ICU message' => ['flasher+intl-icu', 'Bonjour {name}', 'name'];
     }
 
     public function testTranslateWithTranslatorBagInterfaceAndSpecificLocale(): void
