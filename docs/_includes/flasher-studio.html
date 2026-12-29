@@ -1322,7 +1322,8 @@ Swal.fire({
         if (framework === "noty") {
             return contextTemplates[state.type].noty.code.before +
                    `new Noty({
-    type: '${state.type}',
+    type: '${state.type}',${state.escapeHtml ? `
+    // Noty always renders HTML, escape user input first` : ''}
     text: '${safeMessage}'${safeTitle ? `,
     title: '${safeTitle}'` : ''}${state.timeout ? `,
     timeout: ${state.timeout}` : ''}
