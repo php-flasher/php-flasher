@@ -315,8 +315,7 @@ describe('Flasher', () => {
                     message: 'Test',
                     title: 'Test',
                     options: {
-                        // Single param with parens (more reliable parsing)
-                        transform: '(x) => x * 2',
+                        transform: 'x => x * 2',
                     },
                     metadata: { plugin: 'test' },
                 }],
@@ -325,6 +324,28 @@ describe('Flasher', () => {
             const transform = plugin.envelopes[0].options.transform as (x: number) => number
             expect(typeof transform).toBe('function')
             expect(transform(5)).toBe(10)
+        })
+
+        it('should convert async arrow function strings to functions', async () => {
+            const plugin = new MockPlugin()
+            flasher.addPlugin('test', plugin)
+
+            await flasher.render({
+                envelopes: [{
+                    type: 'success',
+                    message: 'Test',
+                    title: 'Test',
+                    options: {
+                        noParams: 'async () => 1',
+                        oneParam: 'async x => x * 2',
+                    },
+                    metadata: { plugin: 'test' },
+                }],
+            })
+
+            const { noParams, oneParam } = plugin.envelopes[0].options as Record<string, (x?: number) => number>
+            expect(await noParams()).toBe(1)
+            expect(await oneParam(5)).toBe(10)
         })
 
         it('should leave non-function strings unchanged', async () => {
