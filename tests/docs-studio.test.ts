@@ -26,10 +26,14 @@ function bootStudio() {
     boot()
 }
 
-function setTitle(title: string) {
-    const input = document.getElementById('title-input') as HTMLInputElement
-    input.value = title
+function setInput(id: string, value: string) {
+    const input = document.getElementById(id) as HTMLInputElement
+    input.value = value
     input.dispatchEvent(new Event('input'))
+}
+
+function setType(type: string) {
+    (document.querySelector(`.type-button[data-type="${type}"]`) as HTMLButtonElement).click()
 }
 
 function setEscapeHtml(checked: boolean) {
@@ -46,13 +50,13 @@ function generatedCode(tab: string): string {
     return document.getElementById(`${tab}-code-panel`)?.textContent ?? ''
 }
 
-describe('docs studio "Escape HTML" option', () => {
-    beforeEach(() => {
-        vi.useFakeTimers()
-        vi.spyOn(console, 'info').mockImplementation(() => {})
-        bootStudio()
-    })
+beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    bootStudio()
+})
 
+describe('docs studio "Escape HTML" option', () => {
     it('is checked by default', () => {
         expect((document.getElementById('escape-html-check') as HTMLInputElement).checked).toBe(true)
     })
@@ -81,7 +85,7 @@ describe('docs studio "Escape HTML" option', () => {
     })
 
     it('uses the plain text title in the sweetalert code only while it is checked', () => {
-        setTitle('Order <b>saved</b>')
+        setInput('title-input', 'Order <b>saved</b>')
         expect(generatedCode('sweetalert')).toContain('titleText: \'Order <b>saved</b>\'')
 
         setEscapeHtml(false)
@@ -95,5 +99,15 @@ describe('docs studio "Escape HTML" option', () => {
 
         setEscapeHtml(false)
         expect(generatedCode('noty')).not.toContain('Noty always renders HTML')
+    })
+})
+
+describe('docs studio toastr code', () => {
+    it.each(['success', 'error', 'info', 'warning'])('calls the %s method', (type) => {
+        setType(type)
+        // The panel also shows a static example, so look for a message it does not contain
+        setInput('message-input', 'Custom message')
+
+        expect(generatedCode('toastr')).toContain(`toastr.${type}('Custom message'`)
     })
 })

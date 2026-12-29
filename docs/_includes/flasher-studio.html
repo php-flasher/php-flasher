@@ -1331,9 +1331,8 @@ Swal.fire({
         }
 
         if (framework === "toastr") {
-            const toastrType = state.type === "error" ? "error" : (state.type === "warning" ? "warning" : "success");
             return contextTemplates[state.type].toastr.code.before +
-                   `${state.escapeHtml ? 'toastr.options.escapeHtml = true;\n' : ''}toastr.${toastrType}('${safeMessage}'${safeTitle ? `, '${safeTitle}'` : ''});`;
+                   `${state.escapeHtml ? 'toastr.options.escapeHtml = true;\n' : ''}toastr.${state.type}('${safeMessage}'${safeTitle ? `, '${safeTitle}'` : ''});`;
         }
 
         if (framework === "sweetalert") {

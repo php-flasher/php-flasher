@@ -8,7 +8,6 @@ module.exports = {
         './_layouts/**/*.html',
         './assets/**/*.{js,pcss}',
         './static/css/*.css',
-        './static/js/*.js',
 
         // Explicit exclusions
         // '!./_site/**', // Jekyll output directory
