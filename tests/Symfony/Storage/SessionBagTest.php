@@ -49,7 +49,7 @@ final class SessionBagTest extends TestCase
         $requestMock = \Mockery::mock(SymfonyRequest::class);
         $requestMock->attributes = $parameterBagMock;
 
-        $this->requestStackMock->expects()->getCurrentRequest()->andReturns($requestMock);
+        $this->requestStackMock->expects()->getMainRequest()->andReturns($requestMock);
         $this->requestStackMock->expects()->getSession()->andReturns($sessionMock);
 
         $result = $this->sessionBag->get();
@@ -101,10 +101,30 @@ final class SessionBagTest extends TestCase
         $requestMock = \Mockery::mock(SymfonyRequest::class);
         $requestMock->attributes = $parameterBagMock;
 
-        $this->requestStackMock->expects()->getCurrentRequest()->andReturns($requestMock);
+        $this->requestStackMock->expects()->getMainRequest()->andReturns($requestMock);
         $this->requestStackMock->expects()->getSession()->andReturns($sessionMock);
 
         $this->sessionBag->set([]);
+    }
+
+    public function testFragmentOfAStatelessPageOpensNoSession(): void
+    {
+        $session = new Session(new MockArraySessionStorage());
+        $requestStack = new RequestStack();
+
+        foreach ([['_stateless' => true], []] as $attributes) {
+            $request = new SymfonyRequest(attributes: $attributes);
+            $request->setSession($session);
+            $requestStack->push($request);
+        }
+
+        $envelope = new Envelope(new Notification(), new IdStamp('1111'));
+        $sessionBag = new SessionBag($requestStack);
+        $sessionBag->set([$envelope]);
+
+        $this->assertFalse($session->isStarted());
+        $this->assertSame([$envelope], $sessionBag->get());
+        $sessionBag->set([]);
     }
 
     public function testFallbackSession(): void
@@ -112,7 +132,7 @@ final class SessionBagTest extends TestCase
         $this->fallbackSessionMock->allows('get')
             ->andReturns([new Envelope(new Notification(), new IdStamp('1111'))]);
 
-        $this->requestStackMock->expects()->getCurrentRequest()->andReturns(null);
+        $this->requestStackMock->expects()->getMainRequest()->andReturns(null);
 
         $result = $this->sessionBag->get();
 

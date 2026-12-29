@@ -46,7 +46,8 @@ final readonly class SessionBag implements BagInterface
     private function getSession(): SessionInterface|FallbackSessionInterface
     {
         try {
-            $request = $this->requestStack->getCurrentRequest();
+            // The page decides for its fragments
+            $request = $this->requestStack->getMainRequest();
 
             if ($request && !$request->attributes->get('_stateless', false)) {
                 return $this->requestStack->getSession();

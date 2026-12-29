@@ -6,23 +6,29 @@ namespace Flasher\Tests\Symfony\Fixtures;
 
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpKernel\Kernel;
 
 final class FlasherKernel extends Kernel
 {
     /**
-     * @var array<array-key, array<string, mixed>>
+     * @param array<array-key, array<string, mixed>> $configs    what each configuration file of the application says of PHPFlasher
+     * @param bool                                   $components whether the application has the components of Symfony UX
      */
-    private readonly array $configs;
-
-    /**
-     * @param array<string, mixed> ...$configs what each configuration file of the application says of PHPFlasher
-     */
-    public function __construct(array ...$configs)
+    public function __construct(string $environment = 'test', bool $debug = true, private readonly array $configs = [], private readonly bool $components = false)
     {
-        $this->configs = $configs;
+        parent::__construct($environment, $debug);
+    }
 
-        parent::__construct('test', true);
+    public function shutdown(): void
+    {
+        $isBooted = $this->booted;
+
+        parent::shutdown();
+
+        if ($isBooted) {
+            (new Filesystem())->remove([$this->getCacheDir(), $this->getLogDir()]);
+        }
     }
 
     public function registerBundles(): iterable
@@ -30,6 +36,7 @@ final class FlasherKernel extends Kernel
         return [
             new \Symfony\Bundle\FrameworkBundle\FrameworkBundle(),
             new \Symfony\Bundle\TwigBundle\TwigBundle(),
+            ...($this->components ? [new \Symfony\UX\TwigComponent\TwigComponentBundle()] : []),
             new \Flasher\Symfony\FlasherSymfonyBundle(),
             new \Flasher\Noty\Symfony\FlasherNotySymfonyBundle(),
             new \Flasher\Notyf\Symfony\FlasherNotyfSymfonyBundle(),
@@ -65,6 +72,10 @@ final class FlasherKernel extends Kernel
             'strict_variables' => true,
         ]);
 
+        if ($this->components) {
+            $container->loadFromExtension('twig_component', ['anonymous_template_directory' => 'components', 'defaults' => []]);
+        }
+
         foreach ($this->configs as $config) {
             $container->loadFromExtension('flasher', $config);
         }
@@ -77,7 +88,7 @@ final class FlasherKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir().'/cache'.spl_object_hash($this).md5(serialize($this->configs));
+        return sys_get_temp_dir().'/cache'.spl_object_hash($this).md5(serialize([$this->configs, $this->components]));
     }
 
     public function getLogDir(): string
