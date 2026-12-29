@@ -28,4 +28,12 @@ final class ArrayBag implements BagInterface
     {
         $this->envelopes = $envelopes;
     }
+
+    /**
+     * A worker keeps this object from one visitor to the next.
+     */
+    public function reset(): void
+    {
+        $this->envelopes = [];
+    }
 }

@@ -23,7 +23,6 @@ use Flasher\Symfony\Command\InstallCommand;
 use Flasher\Symfony\Component\FlasherComponent;
 use Flasher\Symfony\EventListener\FlasherListener;
 use Flasher\Symfony\EventListener\SessionListener;
-use Flasher\Symfony\EventListener\WorkerListener;
 use Flasher\Symfony\Factory\NotificationFactoryLocator;
 use Flasher\Symfony\Profiler\FlasherDataCollector;
 use Flasher\Symfony\Storage\SessionBag;
@@ -83,10 +82,6 @@ return static function (ContainerConfigurator $container): void {
             ->tag('flasher.event_listener')
             ->tag('kernel.reset', ['method' => 'reset'])
 
-        ->set('flasher.worker_listener', WorkerListener::class)
-            ->args([service('flasher.csp_handler')])
-            ->tag('kernel.reset', ['method' => 'reset'])
-
         ->set('flasher.translation_listener', TranslationListener::class)
             ->args([service('flasher.translator')->nullOnInvalid()])
             ->tag('flasher.event_listener')
@@ -115,6 +110,7 @@ return static function (ContainerConfigurator $container): void {
 
         ->set('flasher.storage_bag', SessionBag::class)
             ->args([service('request_stack')])
+            ->tag('kernel.reset', ['method' => 'reset'])
 
         ->set('flasher.event_dispatcher', EventDispatcher::class)
 
@@ -151,6 +147,7 @@ return static function (ContainerConfigurator $container): void {
 
         ->set('flasher.csp_handler', ContentSecurityPolicyHandler::class)
             ->args([inline_service(NonceGenerator::class)])
+            ->tag('kernel.reset', ['method' => 'reset'])
 
         ->set('flasher.asset_manager', AssetManager::class)
             ->args([

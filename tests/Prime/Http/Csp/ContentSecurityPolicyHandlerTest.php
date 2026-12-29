@@ -70,6 +70,16 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
         ], $nonces);
     }
 
+    public function testNoncesGivenByTheResponseAreUsedWithoutAPolicy(): void
+    {
+        $headers = ['X-PHPFlasher-Script-Nonce' => 'abc', 'X-PHPFlasher-Style-Nonce' => 'def'];
+        $this->responseMock->method('hasHeader')->willReturnCallback(static fn (string $name): bool => isset($headers[$name]));
+        $this->responseMock->method('getHeader')->willReturnCallback(static fn (string $name): ?string => $headers[$name] ?? null);
+
+        // The web server adds the policy after the application
+        $this->assertSame(['csp_script_nonce' => 'abc', 'csp_style_nonce' => 'def'], $this->cspHandler->updateResponseHeaders($this->requestMock, $this->responseMock));
+    }
+
     public function testGetGeneratedNonces(): void
     {
         $this->nonceGeneratorMock->method('generate')

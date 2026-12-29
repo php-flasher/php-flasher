@@ -134,7 +134,8 @@ final class FlasherExtension extends AbstractExtension implements CompilerPassIn
 
         if (!$container->has('session.factory')) {
             $container->removeDefinition('flasher.storage_bag');
-            $container->register('flasher.storage_bag', ArrayBag::class);
+            $container->register('flasher.storage_bag', ArrayBag::class)
+                ->addTag('kernel.reset', ['method' => 'reset']);
         }
     }
 

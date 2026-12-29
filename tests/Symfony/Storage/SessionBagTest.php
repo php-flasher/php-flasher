@@ -48,9 +48,9 @@ final class SessionBagTest extends TestCase
 
         $requestMock = \Mockery::mock(SymfonyRequest::class);
         $requestMock->attributes = $parameterBagMock;
+        $requestMock->allows(['hasSession' => true, 'getSession' => $sessionMock]);
 
         $this->requestStackMock->expects()->getMainRequest()->andReturns($requestMock);
-        $this->requestStackMock->expects()->getSession()->andReturns($sessionMock);
 
         $result = $this->sessionBag->get();
 
@@ -100,11 +100,25 @@ final class SessionBagTest extends TestCase
 
         $requestMock = \Mockery::mock(SymfonyRequest::class);
         $requestMock->attributes = $parameterBagMock;
+        $requestMock->allows(['hasSession' => true, 'getSession' => $sessionMock]);
 
         $this->requestStackMock->expects()->getMainRequest()->andReturns($requestMock);
-        $this->requestStackMock->expects()->getSession()->andReturns($sessionMock);
 
         $this->sessionBag->set([]);
+    }
+
+    public function testMessageIsForgottenWhenThereIsNoSession(): void
+    {
+        $requestStack = new RequestStack();
+        $requestStack->push(new SymfonyRequest());
+
+        $envelope = new Envelope(new Notification(), new IdStamp('1111'));
+        $sessionBag = new SessionBag($requestStack);
+        $sessionBag->set([$envelope]);
+        $this->assertSame([$envelope], $sessionBag->get());
+
+        $sessionBag->reset();
+        $this->assertSame([], $sessionBag->get());
     }
 
     public function testFragmentOfAStatelessPageOpensNoSession(): void

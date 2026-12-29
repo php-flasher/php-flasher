@@ -6,11 +6,11 @@ namespace Flasher\Symfony\Storage;
 
 use Flasher\Prime\Notification\Envelope;
 use Flasher\Prime\Storage\Bag\BagInterface;
-use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Contracts\Service\ResetInterface;
 
-final readonly class SessionBag implements BagInterface
+final readonly class SessionBag implements BagInterface, ResetInterface
 {
     public const ENVELOPES_NAMESPACE = 'flasher::envelopes';
 
@@ -43,16 +43,21 @@ final readonly class SessionBag implements BagInterface
         $session->set(self::ENVELOPES_NAMESPACE, $envelopes);
     }
 
+    /**
+     * A worker keeps this service from one visitor to the next.
+     */
+    public function reset(): void
+    {
+        FallbackSession::reset();
+    }
+
     private function getSession(): SessionInterface|FallbackSessionInterface
     {
-        try {
-            // The page decides for its fragments
-            $request = $this->requestStack->getMainRequest();
+        // The page decides for its fragments, that may have no session
+        $request = $this->requestStack->getMainRequest();
 
-            if ($request && !$request->attributes->get('_stateless', false)) {
-                return $this->requestStack->getSession();
-            }
-        } catch (SessionNotFoundException) {
+        if ($request && !$request->attributes->get('_stateless', false) && $request->hasSession()) {
+            return $request->getSession();
         }
 
         return $this->fallbackSession;

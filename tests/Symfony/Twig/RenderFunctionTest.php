@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Flasher\Tests\Symfony\Twig;
 
 use Flasher\Prime\FlasherInterface;
+use Flasher\Prime\Http\Csp\ContentSecurityPolicyHandlerInterface;
 use Flasher\Prime\Notification\Envelope;
 use Flasher\Prime\Response\Presenter\HtmlPresenter;
 use Flasher\Prime\Response\Presenter\PresenterInterface;
@@ -16,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
@@ -73,12 +75,12 @@ final class RenderFunctionTest extends TestCase
     }
 
     #[DataProvider('changedPageProvider')]
-    public function testPageThatChangesAfterItsTemplateShowsTheMessageOnce(string $pattern): void
+    public function testPageThatChangesAfterItsTemplateShowsTheMessageOnce(string $pattern, string $replacement): void
     {
         $dispatcher = $this->kernel()->getContainer()->get('event_dispatcher');
         $this->assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
-        $dispatcher->addListener(KernelEvents::RESPONSE, static function (ResponseEvent $event) use ($pattern): void {
-            $event->getResponse()->setContent((string) preg_replace($pattern, ' ', (string) $event->getResponse()->getContent()));
+        $dispatcher->addListener(KernelEvents::RESPONSE, static function (ResponseEvent $event) use ($pattern, $replacement): void {
+            $event->getResponse()->setContent((string) preg_replace($pattern, $replacement, (string) $event->getResponse()->getContent()));
         });
 
         $response = $this->visit(function () {
@@ -92,12 +94,75 @@ final class RenderFunctionTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, string}>
      */
     public static function changedPageProvider(): iterable
     {
-        yield 'spaces collapsed' => ['~\s+~'];
-        yield 'spaces and comments removed' => ['~/\*.*?\*/|\s+~'];
+        yield 'spaces collapsed' => ['~\s+~', ' '];
+        yield 'spaces and comments removed' => ['~/\*.*?\*/|\s+~', ' '];
+        yield 'last semicolons removed' => ['~;(?=\s*\})~', ''];
+        yield 'files on another host' => ['~\\\\?/vendor\\\\?/~', 'https://cdn.example.com$0'];
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    #[DataProvider('sessionProvider')]
+    public function testMessageOfAVisitorIsNotForTheNextOne(bool $hasSession, array $attributes): void
+    {
+        $this->kernel = new FlasherKernel(hasSession: $hasSession);
+        $this->kernel->boot();
+
+        // A worker keeps the kernel from one request to the next
+        $this->visit(function () {
+            $this->flasher()->success('Order 123 of Alice');
+
+            return new JsonResponse();
+        }, attributes: $attributes);
+
+        $response = $this->visit(fn () => new Response($this->template(\sprintf(self::LAYOUT, ''))), attributes: $attributes);
+
+        $this->assertStringContainsString('class="flasher-js"', (string) $response->getContent());
+        $this->assertSame([], $this->messages((string) $response->getContent()));
+    }
+
+    /**
+     * @return iterable<string, array{bool, array<string, mixed>}>
+     */
+    public static function sessionProvider(): iterable
+    {
+        yield 'application that has no session' => [false, []];
+        yield 'stateless page' => [true, ['_stateless' => true]];
+    }
+
+    public function testPolicyThatIsDisabledForAPageIsBackForTheNextOne(): void
+    {
+        $this->visit(function () {
+            $cspHandler = $this->service('flasher.csp_handler');
+            $this->assertInstanceOf(ContentSecurityPolicyHandlerInterface::class, $cspHandler);
+            $cspHandler->disableCsp();
+
+            return $this->page('');
+        });
+
+        $this->assertScriptHasTheNonceOfThePolicy($this->visit(fn () => $this->page('')));
+    }
+
+    public function testMessageOfAFragmentThatHasNoSessionIsOnThePage(): void
+    {
+        $response = $this->visit(function () {
+            $fragment = Request::create('/fragment');
+            $fragment->attributes->set('_controller', function () {
+                $this->flasher()->success('Saved');
+
+                return new Response();
+            });
+            $this->kernel()->handle($fragment, HttpKernelInterface::SUB_REQUEST);
+
+            return $this->page('');
+        });
+
+        $this->assertSame(['Saved'], $this->messages((string) $response->getContent()));
     }
 
     public function testNotificationIsTranslatedOnEachOfItsPages(): void
@@ -467,11 +532,12 @@ final class RenderFunctionTest extends TestCase
 
     /**
      * @param array<string, string> $server
+     * @param array<string, mixed>  $attributes
      */
-    private function visit(\Closure $controller, array $server = []): Response
+    private function visit(\Closure $controller, array $server = [], array $attributes = []): Response
     {
         $request = Request::create('/', cookies: $this->cookies, server: $server);
-        $request->attributes->set('_controller', $controller);
+        $request->attributes->add(['_controller' => $controller] + $attributes);
 
         $response = $this->kernel()->handle($request);
         foreach ($response->headers->getCookies() as $cookie) {

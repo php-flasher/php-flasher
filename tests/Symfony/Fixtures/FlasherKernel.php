@@ -17,8 +17,9 @@ final class FlasherKernel extends Kernel
     /**
      * @param array<array-key, array<string, mixed>> $configs    what each configuration file of the application says of PHPFlasher
      * @param bool                                   $components whether the application has the components of Symfony UX
+     * @param bool                                   $hasSession whether the application has sessions
      */
-    public function __construct(string $environment = 'test', bool $debug = true, private readonly array $configs = [], private readonly bool $components = false)
+    public function __construct(string $environment = 'test', bool $debug = true, private readonly array $configs = [], private readonly bool $components = false, private readonly bool $hasSession = true)
     {
         $this->folder = sys_get_temp_dir().'/flasher'.bin2hex(random_bytes(8));
 
@@ -67,6 +68,7 @@ final class FlasherKernel extends Kernel
             'secret' => 'foo',
             'test' => true,
             'session' => [
+                'enabled' => $this->hasSession,
                 'handler_id' => null,
                 'storage_factory_id' => 'session.storage.factory.mock_file',
             ],
