@@ -14,6 +14,7 @@
 * fix [Flasher] Escape `<` and `>` in the inline JSON payload. A message containing `<!--<script>` no longer hides the rest of the page. See [PR #303](https://github.com/php-flasher/php-flasher/pull/303) by [nurulanam](https://github.com/nurulanam)
 * fix [Flasher] Remove closed notifications from the page when the visitor prefers reduced motion. They stayed there, invisible, and pushed new notifications out of place. See [PR #304](https://github.com/php-flasher/php-flasher/pull/304) by [nurulanam](https://github.com/nurulanam)
 * fix [Flasher] Pass the argument to arrow functions written without parentheses in options, such as `value => value.length`. Text that only looks like a function, such as `Buy now => 50% off`, stays text. See [PR #305](https://github.com/php-flasher/php-flasher/pull/305) by [nurulanam](https://github.com/nurulanam)
+* fix [Notyf] Send the `flasher:notyf:click` and `flasher:notyf:dismiss` events, and remove the `notyf.on is not a function` error from the console. See [PR #306](https://github.com/php-flasher/php-flasher/pull/306) by [nurulanam](https://github.com/nurulanam)
 
 ## [v2.5.2](https://github.com/php-flasher/php-flasher/compare/v2.5.1...v2.5.2) - 2026-04-05
 
