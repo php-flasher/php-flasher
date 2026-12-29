@@ -107,8 +107,13 @@ final class HtmlPresenter implements PresenterInterface
                     const addScriptAndRender = (options) => {
                         const mainScript = {$escapedMainScript};
 
-                        if (window.flasher || !mainScript || document.querySelector('script[src="' + mainScript + '"]')) {
+                        const existingTag = document.querySelector('script[src="' + mainScript + '"]');
+
+                        if (window.flasher || !mainScript) {
                             render(options);
+                        } else if (existingTag) {
+                            // The script was added by another block or by the page, but has not run yet
+                            existingTag.addEventListener('load', () => render(options), { once: true });
                         } else {
                             const tag = document.createElement('script');
                             tag.src = mainScript;
