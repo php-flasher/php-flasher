@@ -893,7 +893,21 @@ class PublishArticle extends Component
     }
 
     #[On('sweetalert:confirmed')]
-    public function publishArticle()
+    public function handleConfirmation(array $payload)
+    {
+        $actionType = $payload['envelope']['options']['actionType'] ?? null;
+
+        if ($actionType === 'share') {
+            // Show sharing UI
+            $this->dispatch('show-share-modal', articleId: $this->article->id);
+
+            return;
+        }
+
+        $this->publishArticle();
+    }
+
+    private function publishArticle()
     {
         // Publish the article
         $this->article->published = true;
@@ -911,18 +925,6 @@ class PublishArticle extends Component
             ->option('actionType', 'share') // Custom option to identify action
             ->question('Do you want to share this article?')
             ->push();
-    }
-
-    #[On('sweetalert:confirmed')]
-    public function handleConfirmation(array $payload)
-    {
-        $envelope = $payload['envelope'];
-        $actionType = $envelope['options']['actionType'] ?? null;
-
-        if ($actionType === 'share') {
-            // Show sharing UI
-            $this->dispatch('show-share-modal', articleId: $this->article->id);
-        }
     }
 
     public function render()

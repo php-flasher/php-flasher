@@ -565,10 +565,7 @@ return Configuration::from([
     // Automatically inject JavaScript and CSS assets into your HTML pages
     'inject_assets' => true,
 
-    // Enable message translation using Laravel's translation service
-    'translate' => true,
-
-    // URL patterns to exclude from asset injection and flash_bag conversion
+    // Regular expressions of the URLs where no asset is injected
     'excluded_paths' => [],
 
     // Map Laravel flash message keys to notification types
@@ -614,11 +611,6 @@ return Configuration::from([
             <tr>
                 <td class="px-6 py-4 text-sm text-slate-900"><code>inject_assets</code></td>
                 <td class="px-6 py-4 text-sm text-slate-600">Automatically inject assets into HTML pages</td>
-                <td class="px-6 py-4 text-sm text-slate-600"><code>true</code></td>
-            </tr>
-            <tr>
-                <td class="px-6 py-4 text-sm text-slate-900"><code>translate</code></td>
-                <td class="px-6 py-4 text-sm text-slate-600">Enable translation of notification messages</td>
                 <td class="px-6 py-4 text-sm text-slate-600"><code>true</code></td>
             </tr>
             <tr>

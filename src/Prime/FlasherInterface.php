@@ -24,7 +24,7 @@ use Flasher\Prime\Stamp\StampInterface;
  * @method $this    priority(int $priority)                                                                                         Set the notification priority
  * @method $this    hops(int $amount)                                                                                               Set the number of requests the notification should persist
  * @method $this    keep()                                                                                                          Keep the notification for one more request
- * @method $this    delay(int $delay)                                                                                               Set the delay in milliseconds before showing the notification
+ * @method $this    delay(int $delay)                                                                                               Set the delay in milliseconds that the "delay" criteria compares
  * @method $this    translate(array<string, mixed> $parameters = [], ?string $locale = null)                                        Mark the notification for translation
  * @method $this    handler(string $handler)                                                                                        Set the notification handler/adapter
  * @method $this    context(array<string, mixed> $context)                                                                          Set additional context data

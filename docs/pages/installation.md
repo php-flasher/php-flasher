@@ -556,9 +556,20 @@ flash()->delay(int $delay): static
 flash()
     ->delay(2000)
     ->info('Check out our new features!');
+```
 
-// Render only the notifications that have a delay of 1 second or more
-flash()->render('html', ['delay' => ['min' => 1000]]);
+Then print only the notifications that have a delay of 1 second or more in your template.
+
+**<i class="fa-brands fa-laravel text-red-900 fa-xl"></i> Laravel**:
+
+```blade
+@flasher_render(['delay' => ['min' => 1000]])
+```
+
+**<i class="fa-brands fa-symfony text-black fa-xl"></i> Symfony**:
+
+```twig
+{% raw %}{{ flasher_render({delay: {min: 1000}}) }}{% endraw %}
 ```
 
 | param    | description           |

@@ -1462,8 +1462,8 @@ class NotificationController extends Controller
     {
         // Animation, with the Toastr library
         toastr()
-            ->option('showMethod', 'fadeIn')
-            ->option('hideMethod', 'fadeOut')
+            ->option('showMethod', 'slideDown')
+            ->option('hideMethod', 'slideUp')
             ->success('Custom animations');
 
         return back();

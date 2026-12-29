@@ -208,26 +208,20 @@ return Configuration::from([
 
     <div class='bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden'>
         <div class='border-b border-slate-200 px-6 py-4 bg-slate-50'>
-            <h4 class='font-semibold text-slate-900'>'inject_assets' & 'translate' Options</h4>
+            <h4 class='font-semibold text-slate-900'>'inject_assets' Option</h4>
         </div>
         <div class='p-6'>
             <div class='bg-slate-800 rounded-lg overflow-hidden mb-4'>
-                <pre class='language-php text-xs p-3 text-slate-50 overflow-x-auto'><code>'inject_assets' => true,
-
-'translate' => true,</code></pre>
+                <pre class='language-php text-xs p-3 text-slate-50 overflow-x-auto'><code>'inject_assets' => true,</code></pre>
             </div>
             <p class='text-slate-600 text-sm mb-3'>
-                These options control important PHPFlasher behaviors:
+                This option controls the assets of your pages:
             </p>
             <ul class='space-y-1 text-sm text-slate-600'>
                 <li class='flex items-start'>
                     <i class='fa-solid fa-check text-indigo-500 mt-1 mr-2'></i>
                     <span><code
                             class='bg-slate-100 px-1 py-0.5 rounded text-slate-700'>inject_assets</code>: When <code>true</code>, PHPFlasher automatically adds the required JavaScript and CSS to your pages</span>
-                </li>
-                <li class='flex items-start'>
-                    <i class='fa-solid fa-check text-indigo-500 mt-1 mr-2'></i>
-                    <span><code class='bg-slate-100 px-1 py-0.5 rounded text-slate-700'>translate</code>: When <code>true</code>, PHPFlasher will try to translate notification messages using your framework's translation system</span>
                 </li>
             </ul>
             <div class="bg-amber-50 p-3 mt-3 rounded-lg border border-amber-100">
@@ -250,25 +244,16 @@ return Configuration::from([
         <div class='p-6'>
             <div class='bg-slate-800 rounded-lg overflow-hidden mb-4'>
                 <pre class='language-php text-xs p-3 text-slate-50 overflow-x-auto'><code>'excluded_paths' => [
-    'api/*',
-    'admin/reports/*',
+    '#/embed/#',
+    '#/admin/reports#',
 ],</code></pre>
             </div>
             <p class='text-slate-600 text-sm mb-3'>
-                This option lets you specify URL patterns where PHPFlasher should not:
+                This option takes regular expressions. PHPFlasher adds no JavaScript, no CSS and no notification to the
+                pages whose URL matches one of them.
             </p>
-            <ul class='space-y-1 text-sm text-slate-600'>
-                <li class='flex items-start'>
-                    <i class='fa-solid fa-check text-indigo-500 mt-1 mr-2'></i>
-                    <span>Inject JavaScript and CSS assets</span>
-                </li>
-                <li class='flex items-start'>
-                    <i class='fa-solid fa-check text-indigo-500 mt-1 mr-2'></i>
-                    <span>Convert framework flash messages to PHPFlasher notifications</span>
-                </li>
-            </ul>
             <p class='text-slate-600 text-sm mt-3'>
-                This is useful for API routes or admin sections that don't need notifications.
+                This is useful for embedded pages or admin sections that don't need notifications.
             </p>
         </div>
     </div>
@@ -396,7 +381,6 @@ return Configuration::from([
         'position' => 'top-right',
     ],
     'inject_assets' => true,
-    'translate' => true,
     'flash_bag' => [
         'success' => ['success'],
         'error' => ['error', 'danger'],
@@ -426,10 +410,9 @@ return Configuration::from([
         'position' => 'top-center',
     ],
     'inject_assets' => true,
-    'translate' => true,
     'excluded_paths' => [
-        'api/*',
-        'admin/reports/*',
+        '#/embed/#',
+        '#/admin/reports#',
     ],
     'flash_bag' => [
         'success' => ['success', 'ok'],
@@ -712,12 +695,6 @@ flash()->preset('login_failed', [
         <tr>
             <td class="px-6 py-4 text-sm text-slate-900 whitespace-nowrap font-medium">inject_assets</td>
             <td class="px-6 py-4 text-sm text-slate-600">Auto-inject assets into HTML</td>
-            <td class="px-6 py-4 text-sm text-slate-600"><code
-                    class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">true</code></td>
-        </tr>
-        <tr>
-            <td class="px-6 py-4 text-sm text-slate-900 whitespace-nowrap font-medium">translate</td>
-            <td class="px-6 py-4 text-sm text-slate-600">Enable message translation</td>
             <td class="px-6 py-4 text-sm text-slate-600"><code
                     class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">true</code></td>
         </tr>
