@@ -77,9 +77,17 @@ final class SessionBagTest extends TestCase
     {
         yield 'new visitor' => [SymfonyRequest::create('/?page=2', cookies: ['theme' => 'dark']), false];
         yield 'identifier in the cookie' => [SymfonyRequest::create('/', cookies: ['MOCKSESSID' => 'abc']), true];
-        // PHP reads them there when session.use_only_cookies is off
-        yield 'identifier in the address' => [SymfonyRequest::create('/?MOCKSESSID=abc'), true];
-        yield 'identifier in the form' => [SymfonyRequest::create('/', 'POST', ['MOCKSESSID' => 'abc']), true];
+        yield 'its name in the address' => [SymfonyRequest::create('/?MOCKSESSID=abc'), false];
+        yield 'its name in the form' => [SymfonyRequest::create('/', 'POST', ['MOCKSESSID' => 'abc']), false];
+    }
+
+    public function testIdentifierIsLookedForWherePhpReadsIt(): void
+    {
+        // The setting cannot change once the output of the tests has begun
+        $command = array_map(escapeshellarg(...), [\PHP_BINARY, '-d', 'session.use_only_cookies=0', '-d', 'display_errors=0', __DIR__.'/../Fixtures/session_identifier.php']);
+        exec(implode(' ', $command), $output, $status);
+
+        $this->assertSame([0, ['new visitor: closed', 'address: open', 'form: open']], [$status, $output]);
     }
 
     public function testSet(): void

@@ -36,7 +36,12 @@ final readonly class SessionBag implements BagInterface
             if ($envelope instanceof Envelope) {
                 $result[] = $envelope;
             } elseif (\is_string($envelope)) {
-                $unserialized = @unserialize($envelope);
+                try {
+                    $unserialized = @unserialize($envelope);
+                } catch (\Throwable) { // The classes of another release may have other properties
+                    $unserialized = null;
+                }
+
                 if ($unserialized instanceof Envelope) {
                     $result[] = $unserialized;
                 }

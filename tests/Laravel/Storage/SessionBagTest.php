@@ -76,6 +76,24 @@ final class SessionBagTest extends TestCase
         $this->assertSame($envelopes, $this->sessionBag->get());
     }
 
+    public function testNotificationThatCannotBeReadIsDropped(): void
+    {
+        $envelope = new Envelope(new Notification(), new IdStamp('1111'));
+
+        // A release changed the type of a property since the notification was stored
+        $changed = str_replace('s:4:"2222"', 'a:0:{}', serialize(new Envelope(new Notification(), new IdStamp('2222'))), $count);
+        $this->assertSame(1, $count);
+
+        $sessionMock = \Mockery::mock(Store::class);
+        $sessionMock->allows()->isStarted()->andReturns(true);
+        $sessionMock->allows()->get(SessionBag::ENVELOPES_NAMESPACE, [])->andReturns([$changed, serialize($envelope)]);
+        $sessionMock->expects()->put(SessionBag::ENVELOPES_NAMESPACE, [serialize($envelope)]);
+
+        $this->sessionManagerMock->allows()->driver()->andReturns($sessionMock);
+
+        $this->assertEquals([$envelope], $this->sessionBag->get());
+    }
+
     public function testUsesFallbackSessionWhenSessionNotStarted(): void
     {
         $envelopes = [

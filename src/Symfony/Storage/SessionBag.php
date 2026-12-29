@@ -68,10 +68,17 @@ final readonly class SessionBag implements BagInterface
         }
 
         $request = $this->requestStack->getCurrentRequest();
-        $name = $session->getName();
 
-        // Without session.use_only_cookies, PHP also takes the id from the address or from the form
-        return $request instanceof Request
-            && ($request->hasPreviousSession() || $request->query->has($name) || $request->request->has($name));
+        if (!$request instanceof Request) {
+            return false;
+        }
+
+        if ($request->hasPreviousSession()) {
+            return true;
+        }
+
+        // PHP then takes the id from the address or from the form too
+        return !filter_var(\ini_get('session.use_only_cookies'), \FILTER_VALIDATE_BOOL)
+            && ($request->query->has($session->getName()) || $request->request->has($session->getName()));
     }
 }
