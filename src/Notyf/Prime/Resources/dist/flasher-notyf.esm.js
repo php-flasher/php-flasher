@@ -583,19 +583,11 @@ class NotyfPlugin extends AbstractPlugin {
         }
     }
     attachEventListeners(notification, envelope) {
-        if (!this.notyf) {
-            return;
-        }
-        const notyf = this.notyf;
-        notyf.on('click', ({ target, event }) => {
-            if (target === notification) {
-                this.dispatchEvent('flasher:notyf:click', envelope, { event });
-            }
+        notification.on('click', ({ event }) => {
+            this.dispatchEvent('flasher:notyf:click', envelope, { event });
         });
-        notyf.on('dismiss', ({ target, event }) => {
-            if (target === notification) {
-                this.dispatchEvent('flasher:notyf:dismiss', envelope, { event });
-            }
+        notification.on('dismiss', ({ event }) => {
+            this.dispatchEvent('flasher:notyf:dismiss', envelope, { event });
         });
     }
     dispatchEvent(eventName, envelope, extra = {}) {
