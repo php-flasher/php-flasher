@@ -310,13 +310,15 @@
                 delete notification._flasherCleanup;
             }
             notification.classList.remove('fl-show');
-            notification.ontransitionend = () => {
+            const remove = () => {
                 const parent = notification.parentElement;
                 notification.remove();
                 if (parent && !parent.hasChildNodes()) {
                     parent.remove();
                 }
             };
+            notification.ontransitionend = remove;
+            window.setTimeout(remove, 600);
         }
         stringToHTML(str) {
             const template = document.createElement('template');
