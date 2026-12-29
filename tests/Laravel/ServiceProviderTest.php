@@ -9,7 +9,11 @@ use Flasher\Laravel\Middleware\FlasherMiddleware;
 use Flasher\Laravel\Middleware\SessionMiddleware;
 use Flasher\Prime\Asset\AssetManager;
 use Flasher\Prime\FlasherInterface;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Http\Kernel;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Blade;
 use Livewire\LivewireManager;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -60,7 +64,7 @@ final class ServiceProviderTest extends TestCase
 
     private function hasMiddleware(string $middleware): bool
     {
-        $kernel = $this->app->make(\Illuminate\Foundation\Http\Kernel::class);
+        $kernel = $this->app->make(Kernel::class);
         $middlewares = $kernel->getMiddlewareGroups()['web'];
 
         return \in_array($middleware, $middlewares);
@@ -117,14 +121,56 @@ final class ServiceProviderTest extends TestCase
 
     public function testLivewireListenerIsNotRegisteredWhenLivewireIsNotBound(): void
     {
-        // When livewire is not bound, the listener registration should be skipped
-        // The condition checks: !class_exists(LivewireManager::class) || !$this->app->bound('livewire')
-        // Since Livewire class exists but is not bound in this test, it should return early
-
-        // Verify livewire is not bound by default (no Livewire package in test)
-        // Note: In our test environment, livewire may be bound due to setupLivewireMock
-        // This test verifies the condition logic works correctly
         $this->assertTrue(class_exists(LivewireManager::class));
+        $this->assertFalse($this->app->bound('livewire'));
+
+        $flasher = $this->app->make('flasher');
+        $this->assertInstanceOf(FlasherInterface::class, $flasher);
+        $flasher->success('Saved');
+
+        $html = Blade::render('@flasher_render');
+        $this->assertStringContainsString('"message":"Saved"', $html);
+        $this->assertStringNotContainsString('flasher-theme-livewire-js', $html);
+    }
+
+    /**
+     * @param array<string, string[]> $groups
+     * @param array<string, string[]> $expected
+     */
+    #[DataProvider('middlewareGroupsProvider')]
+    public function testMiddlewareIsAddedToTheWebGroupWhenThereIsOne(array $groups, array $expected): void
+    {
+        // The kernel of an application that has its own class
+        $this->app->singleton(HttpKernel::class, static fn (Application $app): Kernel => new class($app, new Router($app->make('events'), $app), $groups) extends Kernel {
+            /**
+             * @param array<string, string[]> $groups
+             */
+            public function __construct(Application $app, Router $router, array $groups)
+            {
+                $this->middlewareGroups = $groups;
+
+                parent::__construct($app, $router);
+            }
+
+            public function setMiddlewareGroups(array $groups): static
+            {
+                return $this;
+            }
+        });
+
+        $kernel = $this->app->make(HttpKernel::class);
+
+        $this->assertInstanceOf(Kernel::class, $kernel);
+        $this->assertSame($expected, $kernel->getMiddlewareGroups());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string[]>, array<string, string[]>}>
+     */
+    public static function middlewareGroupsProvider(): iterable
+    {
+        yield 'web' => [['web' => ['first'], 'api' => []], ['web' => ['first', SessionMiddleware::class, FlasherMiddleware::class], 'api' => []]];
+        yield 'api only' => [['api' => ['first']], ['api' => ['first']]];
     }
 
     public function testAssetManagerHasEmptyPublicPathByDefault(): void

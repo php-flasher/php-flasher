@@ -271,7 +271,10 @@ final class FlasherServiceProvider extends PluginServiceProvider
     private function pushMiddlewareToGroup(string $middleware): void
     {
         $this->callAfterResolving(HttpKernel::class, function (HttpKernel $kernel) use ($middleware) {
-            $kernel->appendMiddlewareToGroup('web', $middleware);
+            // An application may have no page, and no group for them
+            if (\array_key_exists('web', $kernel->getMiddlewareGroups())) {
+                $kernel->appendMiddlewareToGroup('web', $middleware);
+            }
         });
     }
 
