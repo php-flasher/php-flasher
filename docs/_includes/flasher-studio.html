@@ -1332,7 +1332,7 @@ Swal.fire({
         if (framework === "toastr") {
             const toastrType = state.type === "error" ? "error" : (state.type === "warning" ? "warning" : "success");
             return contextTemplates[state.type].toastr.code.before +
-                   `toastr.${toastrType}('${safeMessage}'${safeTitle ? `, '${safeTitle}'` : ''});`;
+                   `${state.escapeHtml ? 'toastr.options.escapeHtml = true;\n' : ''}toastr.${toastrType}('${safeMessage}'${safeTitle ? `, '${safeTitle}'` : ''});`;
         }
 
         if (framework === "sweetalert") {
@@ -1340,7 +1340,7 @@ Swal.fire({
             return contextTemplates[state.type].sweetalert.code.before +
                    `Swal.fire({
     icon: '${iconMap[state.type]}',
-    ${safeTitle ? `title: '${safeTitle}',\n    ` : ``}text: '${safeMessage}'${state.timeout ? `,
+    ${safeTitle ? `${state.escapeHtml ? 'titleText' : 'title'}: '${safeTitle}',\n    ` : ``}text: '${safeMessage}'${state.timeout ? `,
     timer: ${state.timeout}` : ''}
 });`;
         }
