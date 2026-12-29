@@ -444,6 +444,20 @@ describe('FlasherPlugin', () => {
             expect(document.querySelector('.fl-wrapper')).toBeTruthy()
             expect(document.querySelectorAll('.fl-container')).toHaveLength(1)
         })
+
+        it('should remove notification when transitionend never fires', () => {
+            plugin.renderOptions({ timeout: 1000 })
+            plugin.renderEnvelopes([createEnvelope()])
+
+            vi.advanceTimersByTime(1000)
+            expect(document.querySelector('.fl-container')).toBeTruthy()
+
+            // No transitionend event, as with prefers-reduced-motion
+            vi.advanceTimersByTime(1000)
+
+            expect(document.querySelector('.fl-container')).toBeNull()
+            expect(document.querySelector('.fl-wrapper')).toBeNull()
+        })
     })
 
     describe('DOM ready handling', () => {
