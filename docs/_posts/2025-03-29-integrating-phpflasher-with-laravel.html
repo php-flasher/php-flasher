@@ -248,7 +248,9 @@ featured: true
                 <div class="w-3 h-3 rounded-full bg-green-500"></div>
             </div>
         </div>
-        <pre class="language-bash m-0 p-4 text-slate-50 overflow-x-auto"><code>composer require php-flasher/flasher-laravel</code></pre>
+        <pre class="language-bash m-0 p-4 text-slate-50 overflow-x-auto"><code>composer require php-flasher/flasher-laravel
+
+php artisan flasher:install</code></pre>
     </div>
 
     <div class="bg-green-50 border border-green-200 rounded-lg p-4 mb-8 flex items-start">
@@ -256,7 +258,7 @@ featured: true
         <div>
             <p class="text-green-800 font-medium mb-1">Zero Configuration</p>
             <p class="text-green-700 mb-0">
-                That's it! No service provider registration, no publishing assets, no template modifications. PHPFlasher v2 auto-registers and injects everything you need.
+                That's it! No service provider registration, no template modifications. PHPFlasher v2 auto-registers and adds its assets to your pages.
             </p>
         </div>
     </div>
@@ -515,7 +517,7 @@ public function update(Request $request, $id)
             <div class="w-3 h-3 rounded-full bg-green-500"></div>
         </div>
     </div>
-    <pre class="language-bash m-0 p-4 text-slate-50 overflow-x-auto"><code>php artisan vendor:publish --tag=flasher-config</code></pre>
+    <pre class="language-bash m-0 p-4 text-slate-50 overflow-x-auto"><code>php artisan flasher:install --config</code></pre>
 </div>
 
 <p class="mb-6">This will create a <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">config/flasher.php</code> file with the following structure:</p>

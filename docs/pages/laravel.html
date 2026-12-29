@@ -398,15 +398,13 @@ flash()->info('The system will be down for maintenance tonight.');</code></pre>
                     <div class="bg-white rounded-lg border border-slate-200 p-4">
                         <h4 class="text-sm font-medium text-slate-800 mb-2 flex items-center">
                             <i class="fa-solid fa-wand-magic-sparkles text-indigo-600 mr-2"></i>
-                            Animations
+                            Direction
                         </h4>
                         <div class="text-xs text-slate-600">
-                            <p>Choose from various animations:</p>
+                            <p>Show a new notification above or below the others:</p>
                             <div class="flex flex-wrap gap-2 mt-1">
-                                <span class="bg-slate-100 px-2 py-1 rounded-full text-slate-700">fade</span>
-                                <span class="bg-slate-100 px-2 py-1 rounded-full text-slate-700">slide</span>
-                                <span class="bg-slate-100 px-2 py-1 rounded-full text-slate-700">zoom</span>
-                                <span class="bg-slate-100 px-2 py-1 rounded-full text-slate-700">flip</span>
+                                <span class="bg-slate-100 px-2 py-1 rounded-full text-slate-700">top</span>
+                                <span class="bg-slate-100 px-2 py-1 rounded-full text-slate-700">bottom</span>
                             </div>
                         </div>
                     </div>
@@ -500,8 +498,8 @@ class PostController extends Controller
                 </div>
 
                 <!-- Form Validation Example -->
-                <h3 class="text-xl font-semibold text-slate-700 mt-6 mb-3">Form Validation Feedback</h3>
-                <p class="mb-4">Show validation errors with meaningful notifications:</p>
+                <h3 class="text-xl font-semibold text-slate-700 mt-6 mb-3">Form Feedback</h3>
+                <p class="mb-4">Tell the visitor whether the form was saved:</p>
 
                 <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-200 mb-6">
                     <div class="bg-slate-800 px-4 py-3 flex items-center">
@@ -526,13 +524,14 @@ class RegisterController extends Controller
 {
     public function register(Request $request)
     {
-        try {
-            $validated = $request->validate([
-                'name' => 'required|string|max:255',
-                'email' => 'required|email|unique:users,email',
-                'password' => 'required|min:8|confirmed',
-            ]);
+        // When it fails, Laravel goes back to the form with the errors of each field
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email',
+            'password' => 'required|min:8|confirmed',
+        ]);
 
+        try {
             User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
@@ -845,7 +844,31 @@ public function handle($request, $next)
                     </div>
                 </div>
 
-                <p class="mb-4">Do the same when you stream the page: its headers are sent before its template is rendered.</p>
+                <p class="mb-4">A streamed page sends its headers, and closes the session, before its template is rendered. Take the notifications in the controller, print them in the page, and mark the response yourself:</p>
+
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-200 mb-6">
+                    <div class="bg-slate-800 px-4 py-3 flex items-center">
+                        <div class="flex space-x-1.5 mr-3">
+                            <div class="w-2.5 h-2.5 rounded-full bg-red-500"></div>
+                            <div class="w-2.5 h-2.5 rounded-full bg-yellow-500"></div>
+                            <div class="w-2.5 h-2.5 rounded-full bg-green-500"></div>
+                        </div>
+                        <div class="text-white text-sm">app/Http/Controllers/ReportController.php</div>
+                    </div>
+                    <div>
+<pre class="bg-slate-50 rounded-lg p-4 text-sm overflow-x-auto"><code class="language-php">public function show()
+{
+    $notifications = flash()->render('html', [], [
+        'csp_script_nonce' => Vite::cspNonce(),
+        'csp_style_nonce' => Vite::cspNonce(),
+    ]);
+
+    return response()->stream(function () use ($notifications) {
+        echo view('report', ['notifications' => $notifications])->render();
+    }, 200, ['Cache-Control' => 'private, no-cache']);
+}</code></pre>
+                    </div>
+                </div>
 
                 <p class="mb-4">A response is marked <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">private</code> when a nonce is added to it or when it shows a notification: both are for one visitor. When the nonce comes from your layout, mark the response yourself. To let a shared cache keep a page, leave the notifications out of its layout and add a regular expression that matches its full URL, with the query, to <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">excluded_paths</code>, for example <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">'#/contact(\?|$)#'</code>.</p>
             </div>

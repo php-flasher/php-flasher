@@ -32,7 +32,7 @@ flash('Profile updated!', 'success', [
 ]);
 
 // With a parameter
-flash()->translate(['name' => 'Ada'])->info('Welcome back, :name!');
+flash()->translate([':name' => 'Ada'])->info('Welcome back, :name!');
 ```
 
 ## Key Features

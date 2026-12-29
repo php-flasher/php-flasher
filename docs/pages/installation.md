@@ -686,3 +686,9 @@ flash()->success('Profile updated successfully!');
 ```
 
 > No additional JavaScript configuration is required. PHPFlasher handles Turbo Drive integration automatically.
+
+Turbo takes a frame out of the page and leaves the rest. The notifications that PHPFlasher adds to your pages wait for the next page. When your layout prints them, print them for a whole page only:
+
+```twig
+{% raw %}{% if not app.request.headers.has('Turbo-Frame') %}{{ flasher_render() }}{% endif %}{% endraw %}
+```
