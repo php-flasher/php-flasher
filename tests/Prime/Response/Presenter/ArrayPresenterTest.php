@@ -55,4 +55,24 @@ final class ArrayPresenterTest extends TestCase
 
         $this->assertSame($response, $presenter->render(new Response($envelopes, [])));
     }
+
+    public function testTextThatIsNotUtf8CanBeSentAsJson(): void
+    {
+        $notification = new Notification();
+        $notification->setMessage("caf\xe9 cr\u{e8}me");
+        $notification->setOptions(['titles' => ["a\xe9", 1, null]]);
+
+        $data = (new ArrayPresenter())->render(new Response([new Envelope($notification)], ["k\xe9y" => true]));
+
+        $this->assertSame("caf\u{FFFD} cr\u{e8}me", $data['envelopes'][0]['message']);
+        $this->assertSame('{"titles":["a\ufffd",1,null]}', json_encode($data['envelopes'][0]['options'], \JSON_THROW_ON_ERROR));
+        $this->assertSame(["k\u{FFFD}y" => true], $data['context']);
+    }
+
+    public function testDataThatCannotBeJsonStaysAsItIs(): void
+    {
+        $data = (new ArrayPresenter())->render(new Response([], ['timeout' => \INF, 'name' => "caf\xe9"]));
+
+        $this->assertSame(['timeout' => \INF, 'name' => "caf\xe9"], $data['context']);
+    }
 }

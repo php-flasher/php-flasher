@@ -28,6 +28,14 @@ final class ArrayPresenter implements PresenterInterface
      */
     public function render(Response $response): array
     {
-        return $response->toArray();
+        $data = $response->toArray();
+
+        // The application sends it as JSON, that holds no other text than UTF-8
+        if (false === json_encode($data) && false !== $json = json_encode($data, \JSON_INVALID_UTF8_SUBSTITUTE)) {
+            /** @var ArrayPresenterType $data */
+            $data = json_decode($json, true);
+        }
+
+        return $data;
     }
 }
