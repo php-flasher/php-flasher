@@ -128,7 +128,7 @@ final class ServiceProviderTest extends TestCase
         $this->assertInstanceOf(FlasherInterface::class, $flasher);
         $flasher->success('Saved');
 
-        $html = Blade::render('@flasher_render');
+        $html = Blade::render('@flasher_render', deleteCachedView: true);
         $this->assertStringContainsString('"message":"Saved"', $html);
         $this->assertStringNotContainsString('flasher-theme-livewire-js', $html);
     }

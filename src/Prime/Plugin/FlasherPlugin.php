@@ -352,7 +352,7 @@ final class FlasherPlugin extends Plugin
             'info' => ['info', 'notice', 'alert'],
         ];
 
-        if (!\array_key_exists('flash_bag', $config) || true === $config['flash_bag']) {
+        if (!isset($config['flash_bag']) || true === $config['flash_bag']) {
             $config['flash_bag'] = $mapping;
         }
 

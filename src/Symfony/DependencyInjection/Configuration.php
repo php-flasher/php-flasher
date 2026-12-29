@@ -11,6 +11,11 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
 
 final readonly class Configuration implements ConfigurationInterface
 {
+    /**
+     * A list has a default value, that must not be the one of an empty list.
+     */
+    private const NOT_SET = [null];
+
     public function __construct(private FlasherPlugin $plugin)
     {
     }
@@ -51,6 +56,7 @@ final readonly class Configuration implements ConfigurationInterface
                 ->scalarNode('public_path')
                     ->info('Prefix prepended to every flasher asset URL. Useful when the app is served from a subdirectory (e.g. "/Symfony") or a separate asset host (e.g. "https://cdn.example.com"). Defaults to "".')
                     ->defaultValue('')
+                    ->treatNullLike('')
                 ->end()
                 ->booleanNode('inject_assets')
                     ->info('Automatically inject assets into HTML pages')
@@ -181,17 +187,26 @@ final readonly class Configuration implements ConfigurationInterface
                     ->info('Additional themes')
                     ->useAttributeAsKey('name')
                     ->arrayPrototype()
+                        ->validate()
+                            // An empty list takes the files of the theme away, a list that is not set leaves them
+                            ->always(static fn (array $theme): array => array_filter($theme, static fn (mixed $value): bool => self::NOT_SET !== $value))
+                        ->end()
                         ->children()
-                            // An array node would be empty when it is not set, and the files of the theme would be lost
-                            ->variableNode('styles')
+                            ->arrayNode('styles')
                                 ->info('CSS files for the theme')
-                                ->beforeNormalization()->ifString()->then($this->toList(...))->end()
+                                ->beforeNormalization()->ifTrue(static fn (mixed $files): bool => !\is_array($files))->then(static fn (mixed $file): array => [$file])->end()
                                 ->validate()->ifTrue($this->isNotAListOfFiles(...))->thenInvalid('Expected a list of files, got %s.')->end()
+                                ->performNoDeepMerging()
+                                ->defaultValue(self::NOT_SET)
+                                ->scalarPrototype()->end()
                             ->end()
-                            ->variableNode('scripts')
+                            ->arrayNode('scripts')
                                 ->info('JavaScript files for the theme')
-                                ->beforeNormalization()->ifString()->then($this->toList(...))->end()
+                                ->beforeNormalization()->ifTrue(static fn (mixed $files): bool => !\is_array($files))->then(static fn (mixed $file): array => [$file])->end()
                                 ->validate()->ifTrue($this->isNotAListOfFiles(...))->thenInvalid('Expected a list of files, got %s.')->end()
+                                ->performNoDeepMerging()
+                                ->defaultValue(self::NOT_SET)
+                                ->scalarPrototype()->end()
                             ->end()
                             ->arrayNode('options')
                                 ->info('Theme-specific options')
@@ -211,8 +226,11 @@ final readonly class Configuration implements ConfigurationInterface
         return (array) $files;
     }
 
-    private function isNotAListOfFiles(mixed $files): bool
+    /**
+     * @param array<array-key, mixed> $files
+     */
+    private function isNotAListOfFiles(array $files): bool
     {
-        return null !== $files && (!\is_array($files) || array_filter($files, is_string(...)) !== $files);
+        return self::NOT_SET !== $files && array_filter($files, is_string(...)) !== $files;
     }
 }

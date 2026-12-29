@@ -6,10 +6,13 @@ namespace Flasher\Tests\Symfony\DependencyInjection;
 
 use Flasher\Prime\Plugin\FlasherPlugin;
 use Flasher\Symfony\DependencyInjection\Configuration;
+use Flasher\Tests\Symfony\Fixtures\FlasherKernel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\Config\Definition\Exception\InvalidTypeException;
 use Symfony\Component\Config\Definition\Processor;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class ConfigurationTest extends TestCase
 {
@@ -329,14 +332,54 @@ final class ConfigurationTest extends TestCase
             ['presets' => ['created' => ['type' => 'info', 'message' => 'Mine']]],
         ];
         yield 'default flash bag' => [['flash_bag' => true], []];
+        yield 'flash bag left empty' => [['flash_bag' => null], []];
+        yield 'public path left empty' => [['public_path' => null], []];
     }
 
-    public function testFilesOfAThemeAreStrings(): void
+    #[DataProvider('invalidFileProvider')]
+    public function testFilesOfAThemeAreStrings(mixed $files): void
     {
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('flasher.themes.mine.scripts');
 
-        $this->processConfiguration([['themes' => ['mine' => ['scripts' => [['/a.js']]]]]]);
+        $this->processConfiguration([['themes' => ['mine' => ['scripts' => $files]]]]);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidFileProvider(): iterable
+    {
+        yield 'list in the list' => [[['/a.js']]];
+        yield 'boolean' => [true];
+        yield 'boolean in the list' => [['/a.js', false]];
+        yield 'nothing in the list' => [['/a.js', null]];
+    }
+
+    public function testListOfTheEnvironmentIsNotOneFile(): void
+    {
+        // The type of a variable is known when the container is compiled, and not the first time the theme is used
+        $kernel = new FlasherKernel(configs: [['themes' => ['mine' => ['styles' => '%env(csv:THEME_STYLES)%']]]]);
+
+        $this->expectException(InvalidTypeException::class);
+        $this->expectExceptionMessage('flasher.themes.mine.styles.0');
+
+        try {
+            $kernel->boot();
+        } finally {
+            (new Filesystem())->remove(\dirname($kernel->getCacheDir()));
+        }
+    }
+
+    public function testFileOfAThemeComesFromTheEnvironment(): void
+    {
+        $kernel = new FlasherKernel(configs: [['themes' => ['mine' => ['styles' => '%env(THEME_STYLE)%', 'scripts' => ['%env(THEME_SCRIPT)%']]]]]);
+        $kernel->boot();
+        $this->assertTrue($kernel->getContainer()->has('flasher'));
+        $kernel->shutdown();
+
+        // Symfony registers an exception handler when a debug kernel boots
+        restore_exception_handler();
     }
 
     /**
@@ -355,8 +398,8 @@ final class ConfigurationTest extends TestCase
     #[DataProvider('pathProvider')]
     public function testPagesOfTheProfilerAreExcluded(string $path, bool $isExcluded): void
     {
-        $config = (new Processor())->processConfiguration(new Configuration(new FlasherPlugin()), []);
-        $this->assertIsArray($config['excluded_paths']);
+        /** @var array{excluded_paths: list<string>} $config */
+        $config = $this->processConfiguration([]);
 
         $matches = array_filter($config['excluded_paths'], static fn (string $pattern): bool => 1 === preg_match($pattern, $path));
 
