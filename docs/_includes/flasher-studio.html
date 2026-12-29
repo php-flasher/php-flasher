@@ -1355,7 +1355,7 @@ Swal.fire({
             if (state.theme) options.theme = state.theme;
             if (state.direction) options.direction = state.direction;
             if (state.rtl) options.rtl = true;
-            if (state.escapeHtml === false) options.escapeHtml = false;
+            if (state.escapeHtml) options.escapeHtml = true;
 
             if (Object.keys(options).length === 0) {
                 return `${indent}${prefix}.${state.type}('${safeMessage}'${safeTitle ? `, '${safeTitle}'` : ""});`;
@@ -1381,7 +1381,7 @@ Swal.fire({
             }
             if (state.direction) lines.push(`${indent}    ->option('direction', '${state.direction}')`);
             if (state.rtl) lines.push(`${indent}    ->option('rtl', true)`);
-            if (state.escapeHtml === false) lines.push(`${indent}    ->option('escapeHtml', false)`);
+            if (state.escapeHtml) lines.push(`${indent}    ->option('escapeHtml', true)`);
             lines.push(`${indent}    ->${state.type}('${safeMessage}'${safeTitle ? `, '${safeTitle}'` : ""});`);
         }
         return lines.join("\n");
