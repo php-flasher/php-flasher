@@ -56,6 +56,7 @@ Shining stars of our community:
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/BrookeDot"><img src="https://avatars.githubusercontent.com/u/150348?v=4?s=100" width="100px;" alt="Brooke."/><br /><sub><b>Brooke.</b></sub></a><br /><a href="https://github.com/php-flasher/php-flasher/commits?author=BrookeDot" title="Documentation">📖</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://www.linkedin.com/in/muhammet-ali-tekin-516926256/"><img src="https://avatars.githubusercontent.com/u/75976862?v=4?s=100" width="100px;" alt="Muhammet Ali Tekin"/><br /><sub><b>Muhammet Ali Tekin</b></sub></a><br /><a href="https://github.com/php-flasher/php-flasher/commits?author=malitkn" title="Documentation">📖</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://siek.io/"><img src="https://avatars.githubusercontent.com/u/5730766?v=4?s=100" width="100px;" alt="Antoni Siek"/><br /><sub><b>Antoni Siek</b></sub></a><br /><a href="https://github.com/php-flasher/php-flasher/commits?author=ImJustToNy" title="Code">💻</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/nurulanam"><img src="https://avatars.githubusercontent.com/u/51789412?v=4?s=100" width="100px;" alt="Nurul Anam"/><br /><sub><b>Nurul Anam</b></sub></a><br /><a href="https://github.com/php-flasher/php-flasher/commits?author=nurulanam" title="Documentation">📖</a></td>
     </tr>
   </tbody>
 </table>

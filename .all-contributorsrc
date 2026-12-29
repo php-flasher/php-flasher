@@ -128,6 +128,15 @@
             "contributions": [
                 "code"
             ]
+        },
+        {
+            "login": "nurulanam",
+            "name": "Nurul Anam",
+            "avatar_url": "https://avatars.githubusercontent.com/u/51789412?v=4",
+            "profile": "https://github.com/nurulanam",
+            "contributions": [
+                "doc"
+            ]
         }
     ]
 }
