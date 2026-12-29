@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 namespace Flasher\Tests\Laravel;
 
+use Flasher\Laravel\Storage\FallbackSession;
 use Illuminate\Config\Repository;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\ServiceProvider;
 
 class TestCase extends \Orchestra\Testbench\TestCase
 {
+    protected function tearDown(): void
+    {
+        // Without a started session the notifications are kept in a static property
+        FallbackSession::reset();
+
+        parent::tearDown();
+    }
+
     /**
      * @return array<class-string<ServiceProvider>>
      */

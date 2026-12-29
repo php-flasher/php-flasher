@@ -20,6 +20,14 @@ final class FlasherContainerTest extends TestCase
         FlasherContainer::reset();
     }
 
+    protected function tearDown(): void
+    {
+        // The last double must not reach the tests that run after this class
+        FlasherContainer::reset();
+
+        parent::tearDown();
+    }
+
     public function testCreateReturnsCorrectType(): void
     {
         $flasher = $this->createMock(FlasherInterface::class);
