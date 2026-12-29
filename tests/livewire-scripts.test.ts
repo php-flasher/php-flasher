@@ -14,18 +14,31 @@ describe.each(Object.entries(listeners))('script of %s for Livewire', (_name, [f
     const source = readFileSync(resolve(__dirname, '../src', file), 'utf8')
     const [, script] = source.match(/<script type="text\/javascript" class="[\w-]+"%s>([\s\S]*?)<\/script>/) as RegExpMatchArray
 
-    const dispatchTo = vi.fn()
+    const dispatchToAll = vi.fn()
+    const dispatchToOther = vi.fn()
+    const dispatch = vi.fn()
 
     beforeEach(() => {
-        dispatchTo.mockClear()
-        ;(window as any).Livewire = { all: () => [{ id: 'c1', name: 'orders' }], dispatchTo }
+        vi.clearAllMocks()
+        ;(window as any).Livewire = {
+            all: () => [
+                { id: 'c0', name: 'order', $wire: { dispatchSelf: dispatchToOther } },
+                { id: 'c1', name: 'order', $wire: { dispatchSelf: dispatch } },
+            ],
+            dispatchTo: dispatchToAll,
+        }
     })
 
     afterEach(() => {
         delete (window as any).Livewire
     })
 
-    it('should run the action once when a navigation runs the script again', () => {
+    it('should run on a page that has no end of line', () => {
+        // eslint-disable-next-line no-new-func
+        expect(() => new Function(script.replace(/\s+/g, ' '))).not.toThrow()
+    })
+
+    it('should run the action once, in its component, when a navigation runs the script again', () => {
         for (let page = 0; page < 3; ++page) {
             // eslint-disable-next-line no-new-func
             new Function(script)()
@@ -34,8 +47,11 @@ describe.each(Object.entries(listeners))('script of %s for Livewire', (_name, [f
         const envelope = { context: { livewire: { id: 'c1' } }, metadata: {} }
         window.dispatchEvent(new CustomEvent(event, { detail: { envelope, promise: { isConfirmed: true } } }))
 
-        const names = dispatchTo.mock.calls.map(([, name]) => name)
+        const names = dispatch.mock.calls.map(([name]) => name)
         expect(names.length).toBeGreaterThan(0)
         expect(names).toEqual([...new Set(names)])
+        expect(dispatch.mock.calls[0][1].payload.envelope).toBe(envelope)
+        expect(dispatchToOther).not.toHaveBeenCalled()
+        expect(dispatchToAll).not.toHaveBeenCalled()
     })
 })

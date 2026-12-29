@@ -15,6 +15,8 @@ use Livewire\Mechanisms\HandleComponents\ComponentContext;
 
 final readonly class LivewireListener
 {
+    private const ATTRIBUTE = '_flasher_sent';
+
     public function __construct(
         private LivewireManager $livewire,
         private FlasherInterface $flasher,
@@ -29,10 +31,19 @@ final readonly class LivewireListener
             return;
         }
 
+        /** @var LaravelRequest $laravelRequest */
+        $laravelRequest = ($this->request)();
+        $request = new Request($laravelRequest);
+
+        /** @var list<string> $sent */
+        $sent = $request->getAttribute(self::ATTRIBUTE) ?? [];
+
+        // A notification of several hops stays in the storage: it is for the next page, not for the next component
         /** @var array{envelopes: Envelope[]} $data */
-        $data = $this->flasher->render('array', [], $this->createContext());
+        $data = $this->flasher->render('array', [] === $sent ? [] : ['except' => $sent], $this->createContext($request));
 
         if (\count($data['envelopes']) > 0) {
+            $request->setAttribute(self::ATTRIBUTE, [...$sent, ...array_column(array_column($data['envelopes'], 'metadata'), 'id')]);
             $this->dispatchNotifications($component, $context, $data);
         }
     }
@@ -61,11 +72,9 @@ final readonly class LivewireListener
     /**
      * @return array<string, mixed>
      */
-    private function createContext(): array
+    private function createContext(Request $request): array
     {
-        /** @var LaravelRequest $request */
-        $request = ($this->request)();
-        $nonces = $this->cspHandler->getNonces(new Request($request));
+        $nonces = $this->cspHandler->getNonces($request);
 
         return [
             'csp_script_nonce' => $nonces['csp_script_nonce'] ?? null,

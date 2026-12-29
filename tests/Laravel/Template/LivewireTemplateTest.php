@@ -48,6 +48,40 @@ final class LivewireTemplateTest extends TestCase
             ->assertDontSeeHtml('flasher-js');
     }
 
+    public function testMessageOfTwoHopsIsSentOnceInAnUpdateOfTwoComponents(): void
+    {
+        Livewire::component('row', new class extends Component {
+            public function save(): void
+            {
+                app('flasher')->hops(2)->success('Saved');
+            }
+
+            public function render(): string
+            {
+                return '<div>Row</div>';
+            }
+        });
+        Route::middleware('web')->get('/rows', fn () => Blade::render("<html><head></head><body>@livewire('row', key('a')) @livewire('row', key('b'))</body></html>", deleteCachedView: true));
+
+        $this->assertSame(2, preg_match_all('/wire:snapshot="([^"]+)"/', (string) $this->get('/rows')->assertOk()->getContent(), $snapshots));
+        $components = array_map(static fn (string $snapshot, array $calls): array => ['snapshot' => html_entity_decode($snapshot, \ENT_QUOTES), 'updates' => [], 'calls' => $calls], $snapshots[1], [[['path' => '', 'method' => 'save', 'params' => []]], []]);
+
+        $update = $this->postJson('/livewire/update', ['_token' => csrf_token(), 'components' => $components], ['X-Livewire' => 'true'])->assertOk();
+
+        $messages = [];
+        /** @var array{effects: array{dispatches?: list<array{params: array{envelopes: list<array{message: string}>}}>}} $component */
+        foreach ((array) $update->json('components') as $component) {
+            foreach ($component['effects']['dispatches'] ?? [] as $dispatch) {
+                array_push($messages, ...array_column($dispatch['params']['envelopes'], 'message'));
+            }
+        }
+        $this->assertSame(['Saved'], $messages);
+
+        // The other one is for the next page
+        $this->assertStringContainsString('"message":"Saved"', (string) $this->get('/rows')->assertOk()->getContent());
+        $this->assertStringNotContainsString('"message":"Saved"', (string) $this->get('/rows')->assertOk()->getContent());
+    }
+
     public function testScriptsForLivewireHaveTheNonceOfThePolicy(): void
     {
         Route::middleware('web')->get('/page', fn () => response(Blade::render('<html><head></head><body>@flasher_render</body></html>', deleteCachedView: true), 200, ['Content-Security-Policy' => "script-src 'self'"]));

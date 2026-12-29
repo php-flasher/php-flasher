@@ -61,7 +61,7 @@ final readonly class ThemeLivewireListener implements EventListenerInterface
                 return;
             }
 
-            Livewire.dispatchTo(component.name, 'theme:click', { payload: detail });
+            component.$wire.dispatchSelf('theme:click', { payload: detail });
 
             const plugin = envelope.metadata?.plugin || '';
             let themeName = plugin;
@@ -69,7 +69,7 @@ final readonly class ThemeLivewireListener implements EventListenerInterface
                 themeName = plugin.replace('theme.', '');
             }
             if (themeName) {
-                Livewire.dispatchTo(component.name, 'theme:' + themeName + ':click', { payload: detail });
+                component.$wire.dispatchSelf('theme:' + themeName + ':click', { payload: detail });
             }
         }, false);
     })();

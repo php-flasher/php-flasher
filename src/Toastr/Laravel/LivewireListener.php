@@ -65,7 +65,7 @@ final readonly class LivewireListener implements EventListenerInterface
                 }
 
                 const livewireEventName = eventName.replace('flasher:', '').replace(':', ':');
-                Livewire.dispatchTo(component.name, livewireEventName, { payload: detail });
+                component.$wire.dispatchSelf(livewireEventName, { payload: detail });
             }, false);
         });
     })();

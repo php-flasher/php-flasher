@@ -64,7 +64,7 @@ final readonly class LivewireListener implements EventListenerInterface
             }
 
             const dispatchToLivewire = (eventName) => {
-                Livewire.dispatchTo(component.name, eventName, { payload: detail });
+                component.$wire.dispatchSelf(eventName, { payload: detail });
             };
 
             dispatchToLivewire('sweetalert:event');

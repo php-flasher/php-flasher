@@ -44,7 +44,7 @@ final class LivewireListenerTest extends TestCase
         $flasherMock = \Mockery::mock(FlasherInterface::class);
         $livewireManagerMock = \Mockery::mock(LivewireManager::class);
         $cspHandlerMock = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class);
-        $requestMock = \Mockery::mock(LaravelRequest::class);
+        $requestMock = new LaravelRequest();
 
         $livewireListener = new LivewireListener($livewireManagerMock, $flasherMock, $cspHandlerMock, fn () => $requestMock);
 
