@@ -281,7 +281,7 @@ export default class FlasherPlugin extends AbstractPlugin {
         notification.classList.remove('fl-show')
 
         // Clean up empty containers after animation
-        notification.ontransitionend = () => {
+        const remove = () => {
             const parent = notification.parentElement
             notification.remove()
 
@@ -289,6 +289,11 @@ export default class FlasherPlugin extends AbstractPlugin {
                 parent.remove()
             }
         }
+
+        notification.ontransitionend = remove
+
+        // transitionend never fires when transitions are disabled (prefers-reduced-motion)
+        window.setTimeout(remove, 600)
     }
 
     private stringToHTML(str: string): HTMLElement {

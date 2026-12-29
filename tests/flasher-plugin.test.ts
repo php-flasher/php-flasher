@@ -444,6 +444,46 @@ describe('FlasherPlugin', () => {
             expect(document.querySelector('.fl-wrapper')).toBeTruthy()
             expect(document.querySelectorAll('.fl-container')).toHaveLength(1)
         })
+
+        it('should remove notification when transitionend never fires', () => {
+            plugin.renderOptions({ timeout: 1000 })
+            plugin.renderEnvelopes([createEnvelope()])
+
+            vi.advanceTimersByTime(1000)
+            expect(document.querySelector('.fl-container')).toBeTruthy()
+
+            // No transitionend event, as with prefers-reduced-motion
+            vi.advanceTimersByTime(1000)
+
+            expect(document.querySelector('.fl-container')).toBeNull()
+            expect(document.querySelector('.fl-wrapper')).toBeNull()
+        })
+
+        it('should let the closing animation finish before the fallback removes it', () => {
+            plugin.renderOptions({ timeout: false })
+            plugin.renderEnvelopes([createEnvelope()])
+            ;(document.querySelector('.fl-close') as HTMLElement).click()
+
+            // The longest closing transition in the themes lasts 500 ms
+            vi.advanceTimersByTime(500)
+            expect(document.querySelector('.fl-container')).toBeTruthy()
+
+            vi.advanceTimersByTime(100)
+            expect(document.querySelector('.fl-container')).toBeNull()
+        })
+
+        it('should keep a newer notification when the fallback runs after transitionend', () => {
+            plugin.renderOptions({ timeout: false })
+            plugin.renderEnvelopes([createEnvelope({ message: 'First' })])
+            ;(document.querySelector('.fl-close') as HTMLElement).click()
+            ;(document.querySelector('.fl-container') as HTMLElement).ontransitionend?.({} as TransitionEvent)
+
+            plugin.renderEnvelopes([createEnvelope({ message: 'Second' })])
+            vi.advanceTimersByTime(1000)
+
+            expect(document.querySelectorAll('.fl-container')).toHaveLength(1)
+            expect(document.querySelector('.fl-message')?.textContent).toBe('Second')
+        })
     })
 
     describe('DOM ready handling', () => {

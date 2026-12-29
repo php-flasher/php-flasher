@@ -12,6 +12,7 @@
 
 * fix [Flasher] Fix hardcoded asset URLs (`/vendor/flasher/flasher.min.js` and friends) ignoring the application's base path, causing `404 Not Found` when PHPFlasher was deployed in a subdirectory. Asset URL resolution is now idempotent and leaves absolute, protocol-relative, and `data:` URLs untouched.
 * fix [Flasher] Escape `<` and `>` in the inline JSON payload. A message containing `<!--<script>` no longer hides the rest of the page. See [PR #303](https://github.com/php-flasher/php-flasher/pull/303) by [nurulanam](https://github.com/nurulanam)
+* fix [Flasher] Remove closed notifications from the page when the visitor prefers reduced motion. They stayed there, invisible, and pushed new notifications out of place. See [PR #304](https://github.com/php-flasher/php-flasher/pull/304) by [nurulanam](https://github.com/nurulanam)
 
 ## [v2.5.2](https://github.com/php-flasher/php-flasher/compare/v2.5.1...v2.5.2) - 2026-04-05
 
