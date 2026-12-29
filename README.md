@@ -268,6 +268,8 @@ flasher:
 |--------|------|---------|-------------|
 | `timeout` | int | `10000` | Auto-dismiss delay in ms (0 = sticky) |
 | `position` | string | `top-right` | `top-right`, `top-left`, `bottom-right`, `bottom-left`, `top-center`, `bottom-center` |
+| `closeButton` | bool | `false` | Show close button (Toastr only) |
+| `progressBar` | bool | `true` | Show timeout progress bar (Toastr and Noty only) |
 | `rtl` | bool | `false` | Right-to-left text direction |
 | `escapeHtml` | bool | `false` | Escape HTML in the title and message |
 
