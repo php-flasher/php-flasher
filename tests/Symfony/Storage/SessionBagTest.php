@@ -87,7 +87,7 @@ final class SessionBagTest extends TestCase
         $command = array_map(escapeshellarg(...), [\PHP_BINARY, '-d', 'session.use_only_cookies=0', '-d', 'display_errors=0', __DIR__.'/../Fixtures/session_identifier.php']);
         exec(implode(' ', $command), $output, $status);
 
-        $this->assertSame([0, ['new visitor: closed', 'address: open', 'form: open']], [$status, $output]);
+        $this->assertSame([0, ['new visitor: closed', 'address: open', 'form: open', 'address, in a fragment: open']], [$status, $output]);
     }
 
     public function testSet(): void

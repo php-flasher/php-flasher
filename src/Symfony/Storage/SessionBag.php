@@ -7,7 +7,6 @@ namespace Flasher\Symfony\Storage;
 use Flasher\Prime\Notification\Envelope;
 use Flasher\Prime\Storage\Bag\BagInterface;
 use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
@@ -67,18 +66,15 @@ final readonly class SessionBag implements BagInterface
             return true;
         }
 
-        $request = $this->requestStack->getCurrentRequest();
+        // The one of the browser: a fragment has an address of its own
+        $request = $this->requestStack->getMainRequest();
 
-        if (!$request instanceof Request) {
-            return false;
-        }
-
-        if ($request->hasPreviousSession()) {
+        if (true === $request?->hasPreviousSession()) {
             return true;
         }
 
         // PHP then takes the id from the address or from the form too
         return !filter_var(\ini_get('session.use_only_cookies'), \FILTER_VALIDATE_BOOL)
-            && ($request->query->has($session->getName()) || $request->request->has($session->getName()));
+            && (true === $request?->query->has($session->getName()) || true === $request?->request->has($session->getName()));
     }
 }
