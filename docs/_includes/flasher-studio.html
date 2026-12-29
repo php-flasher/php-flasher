@@ -1322,7 +1322,8 @@ Swal.fire({
         if (framework === "noty") {
             return contextTemplates[state.type].noty.code.before +
                    `new Noty({
-    type: '${state.type}',
+    type: '${state.type}',${state.escapeHtml ? `
+    // Noty always renders HTML, escape user input first` : ''}
     text: '${safeMessage}'${safeTitle ? `,
     title: '${safeTitle}'` : ''}${state.timeout ? `,
     timeout: ${state.timeout}` : ''}
@@ -1332,7 +1333,7 @@ Swal.fire({
         if (framework === "toastr") {
             const toastrType = state.type === "error" ? "error" : (state.type === "warning" ? "warning" : "success");
             return contextTemplates[state.type].toastr.code.before +
-                   `toastr.${toastrType}('${safeMessage}'${safeTitle ? `, '${safeTitle}'` : ''});`;
+                   `${state.escapeHtml ? 'toastr.options.escapeHtml = true;\n' : ''}toastr.${toastrType}('${safeMessage}'${safeTitle ? `, '${safeTitle}'` : ''});`;
         }
 
         if (framework === "sweetalert") {
@@ -1340,7 +1341,7 @@ Swal.fire({
             return contextTemplates[state.type].sweetalert.code.before +
                    `Swal.fire({
     icon: '${iconMap[state.type]}',
-    ${safeTitle ? `title: '${safeTitle}',\n    ` : ``}text: '${safeMessage}'${state.timeout ? `,
+    ${safeTitle ? `${state.escapeHtml ? 'titleText' : 'title'}: '${safeTitle}',\n    ` : ``}text: '${safeMessage}'${state.timeout ? `,
     timer: ${state.timeout}` : ''}
 });`;
         }
@@ -1355,7 +1356,7 @@ Swal.fire({
             if (state.theme) options.theme = state.theme;
             if (state.direction) options.direction = state.direction;
             if (state.rtl) options.rtl = true;
-            if (state.escapeHtml === false) options.escapeHtml = false;
+            if (state.escapeHtml) options.escapeHtml = true;
 
             if (Object.keys(options).length === 0) {
                 return `${indent}${prefix}.${state.type}('${safeMessage}'${safeTitle ? `, '${safeTitle}'` : ""});`;
@@ -1381,7 +1382,7 @@ Swal.fire({
             }
             if (state.direction) lines.push(`${indent}    ->option('direction', '${state.direction}')`);
             if (state.rtl) lines.push(`${indent}    ->option('rtl', true)`);
-            if (state.escapeHtml === false) lines.push(`${indent}    ->option('escapeHtml', false)`);
+            if (state.escapeHtml) lines.push(`${indent}    ->option('escapeHtml', true)`);
             lines.push(`${indent}    ->${state.type}('${safeMessage}'${safeTitle ? `, '${safeTitle}'` : ""});`);
         }
         return lines.join("\n");
