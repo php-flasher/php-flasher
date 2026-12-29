@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Flasher\Tests\Laravel\Template;
 
 use Flasher\Tests\Laravel\TestCase;
+use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Component;
 use Livewire\Livewire;
 use Livewire\LivewireServiceProvider;
+use Orchestra\Testbench\Attributes\DefineEnvironment;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -50,36 +52,29 @@ final class LivewireTemplateTest extends TestCase
 
     public function testMessageOfTwoHopsIsSentOnceInAnUpdateOfTwoComponents(): void
     {
-        Livewire::component('row', new class extends Component {
-            public function save(): void
-            {
-                app('flasher')->hops(2)->success('Saved');
-            }
-
-            public function render(): string
-            {
-                return '<div>Row</div>';
-            }
-        });
-        Route::middleware('web')->get('/rows', fn () => Blade::render("<html><head></head><body>@livewire('row', key('a')) @livewire('row', key('b'))</body></html>", deleteCachedView: true));
-
-        $this->assertSame(2, preg_match_all('/wire:snapshot="([^"]+)"/', (string) $this->get('/rows')->assertOk()->getContent(), $snapshots));
-        $components = array_map(static fn (string $snapshot, array $calls): array => ['snapshot' => html_entity_decode($snapshot, \ENT_QUOTES), 'updates' => [], 'calls' => $calls], $snapshots[1], [[['path' => '', 'method' => 'save', 'params' => []]], []]);
-
-        $update = $this->postJson('/livewire/update', ['_token' => csrf_token(), 'components' => $components], ['X-Livewire' => 'true'])->assertOk();
-
-        $messages = [];
-        /** @var array{effects: array{dispatches?: list<array{params: array{envelopes: list<array{message: string}>}}>}} $component */
-        foreach ((array) $update->json('components') as $component) {
-            foreach ($component['effects']['dispatches'] ?? [] as $dispatch) {
-                array_push($messages, ...array_column($dispatch['params']['envelopes'], 'message'));
-            }
-        }
-        $this->assertSame(['Saved'], $messages);
+        $this->assertSame([['Saved'], []], $this->update('save', null));
 
         // The other one is for the next page
         $this->assertStringContainsString('"message":"Saved"', (string) $this->get('/rows')->assertOk()->getContent());
         $this->assertStringNotContainsString('"message":"Saved"', (string) $this->get('/rows')->assertOk()->getContent());
+    }
+
+    #[DefineEnvironment('limitToOneMessage')]
+    public function testLimitIsForEachComponentOfAnUpdate(): void
+    {
+        $this->assertSame([['Saved'], ['Sent']], $this->update('save', 'send'));
+    }
+
+    public function testMessageOfAComponentThatRedirectsIsForTheNextPage(): void
+    {
+        $this->assertSame([[], []], $this->update('leave', null));
+
+        $this->assertStringContainsString('"message":"Bye"', (string) $this->get('/rows')->assertOk()->getContent());
+    }
+
+    public function testMessageThatIsNotUtf8IsSent(): void
+    {
+        $this->assertSame([["caf\u{FFFD}"], []], $this->update('order', null));
     }
 
     public function testScriptsForLivewireHaveTheNonceOfThePolicy(): void
@@ -94,6 +89,60 @@ final class LivewireTemplateTest extends TestCase
         foreach ($scripts[0] as $tag) {
             $this->assertStringContainsString(" nonce='{$policy[1]}'", $tag);
         }
+    }
+
+    /**
+     * Calls an action of each of the two components of a page, in one request.
+     *
+     * @return list<list<string>> the messages sent to each component
+     */
+    private function update(?string ...$actions): array
+    {
+        Livewire::component('row', new class extends Component {
+            public function save(): void
+            {
+                app('flasher')->hops(2)->success('Saved');
+            }
+
+            public function send(): void
+            {
+                app('flasher')->success('Sent');
+            }
+
+            public function order(): void
+            {
+                app('flasher')->success("caf\xe9");
+            }
+
+            public function leave(): void
+            {
+                app('flasher')->success('Bye');
+                $this->redirect('/rows');
+            }
+
+            public function render(): string
+            {
+                return '<div>Row</div>';
+            }
+        });
+        Route::middleware('web')->get('/rows', fn () => Blade::render("<html><head></head><body>@livewire('row', key('a')) @livewire('row', key('b'))</body></html>", deleteCachedView: true));
+
+        $this->assertSame(2, preg_match_all('/wire:snapshot="([^"]+)"/', (string) $this->get('/rows')->assertOk()->getContent(), $snapshots));
+        $components = array_map(static fn (string $snapshot, ?string $action): array => [
+            'snapshot' => html_entity_decode($snapshot, \ENT_QUOTES),
+            'updates' => [],
+            'calls' => null === $action ? [] : [['path' => '', 'method' => $action, 'params' => []]],
+        ], $snapshots[1], $actions);
+
+        $update = $this->postJson('/livewire/update', ['_token' => csrf_token(), 'components' => $components], ['X-Livewire' => 'true'])->assertOk();
+
+        $messages = [];
+        /** @var array{effects: array{dispatches?: list<array{params: array{envelopes: list<array{message: string}>}}>}} $component */
+        foreach ((array) $update->json('components') as $component) {
+            $messages[] = array_merge([], ...array_map(static fn (array $dispatch): array => array_column($dispatch['params']['envelopes'], 'message'), $component['effects']['dispatches'] ?? []));
+        }
+
+        return $messages;
     }
 
     /**
@@ -112,6 +161,11 @@ final class LivewireTemplateTest extends TestCase
     protected function getPackageProviders($app): array
     {
         return [LivewireServiceProvider::class, ...parent::getPackageProviders($app)];
+    }
+
+    protected function limitToOneMessage(Application $app): void
+    {
+        $app['config']->set('flasher.filter', ['limit' => 1]);
     }
 
     protected function defineEnvironment($app): void

@@ -43,7 +43,8 @@ final readonly class StorageManager implements StorageManagerInterface
      */
     public function filter(array $criteria = []): array
     {
-        $criteria = [...$this->criteria, ...$criteria];
+        // A limit counts what is left once the others are excluded
+        $criteria = [...array_intersect_key($criteria, ['except' => true]), ...$this->criteria, ...$criteria];
         $filter = $this->filterFactory->createFilter($criteria);
 
         $event = new FilterEvent($filter, $this->all(), $criteria);

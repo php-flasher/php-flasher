@@ -11,6 +11,7 @@ use Flasher\Prime\EventDispatcher\Event\PostRemoveEvent;
 use Flasher\Prime\EventDispatcher\Event\PostUpdateEvent;
 use Flasher\Prime\EventDispatcher\Event\RemoveEvent;
 use Flasher\Prime\EventDispatcher\Event\UpdateEvent;
+use Flasher\Prime\EventDispatcher\EventDispatcher;
 use Flasher\Prime\EventDispatcher\EventDispatcherInterface;
 use Flasher\Prime\Notification\Envelope;
 use Flasher\Prime\Notification\Notification;
@@ -18,6 +19,7 @@ use Flasher\Prime\Stamp\DelayStamp;
 use Flasher\Prime\Stamp\HopsStamp;
 use Flasher\Prime\Stamp\IdStamp;
 use Flasher\Prime\Storage\Filter\Filter;
+use Flasher\Prime\Storage\Filter\FilterFactory;
 use Flasher\Prime\Storage\Filter\FilterFactoryInterface;
 use Flasher\Prime\Storage\StorageInterface;
 use Flasher\Prime\Storage\StorageManager;
@@ -73,6 +75,20 @@ final class StorageManagerTest extends TestCase
         $this->filterFactoryMock->expects()->createFilter([])->andReturns(new Filter());
 
         $this->assertSame($envelopes, $this->storageManager->filter());
+    }
+
+    public function testLimitCountsWhatIsLeftOnceTheOthersAreExcluded(): void
+    {
+        $first = new Envelope(new Notification(), new IdStamp('1111'));
+        $second = new Envelope(new Notification(), new IdStamp('2222'));
+        $third = new Envelope(new Notification(), new IdStamp('3333'));
+
+        $this->storageMock->allows()->all()->andReturns([$first, $second, $third]);
+        $storageManager = new StorageManager($this->storageMock, new EventDispatcher(), new FilterFactory(), ['limit' => 1]);
+
+        $this->assertSame([$second], $storageManager->filter(['except' => ['1111']]));
+        $this->assertSame([$second, $third], $storageManager->filter(['limit' => 2, 'except' => ['1111']]));
+        $this->assertSame([$first], $storageManager->filter());
     }
 
     public function testAdd(): void

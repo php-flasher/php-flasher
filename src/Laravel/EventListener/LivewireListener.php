@@ -17,6 +17,8 @@ final readonly class LivewireListener
 {
     private const ATTRIBUTE = '_flasher_sent';
 
+    private const REDIRECT_ATTRIBUTE = '_flasher_redirected';
+
     public function __construct(
         private LivewireManager $livewire,
         private FlasherInterface $flasher,
@@ -27,7 +29,7 @@ final readonly class LivewireListener
 
     public function __invoke(Component $component, ComponentContext $context): void
     {
-        if ($this->shouldSkip($context)) {
+        if (!$this->livewire->isLivewireRequest() || $context->mounting) {
             return;
         }
 
@@ -35,10 +37,19 @@ final readonly class LivewireListener
         $laravelRequest = ($this->request)();
         $request = new Request($laravelRequest);
 
+        // The browser leaves the page: the notifications of the next components are for the next page too
+        if (isset($context->effects['redirect'])) {
+            $request->setAttribute(self::REDIRECT_ATTRIBUTE, true);
+        }
+
+        if (true === $request->getAttribute(self::REDIRECT_ATTRIBUTE)) {
+            return;
+        }
+
         /** @var list<string> $sent */
         $sent = $request->getAttribute(self::ATTRIBUTE) ?? [];
 
-        // A notification of several hops stays in the storage: it is for the next page, not for the next component
+        // A notification of several hops stays in the storage: it is for the next request, not for the next component
         /** @var array{envelopes: Envelope[]} $data */
         $data = $this->flasher->render('array', [] === $sent ? [] : ['except' => $sent], $this->createContext($request));
 
@@ -62,11 +73,6 @@ final readonly class LivewireListener
         $dispatches[] = ['name' => 'flasher:render', 'params' => $data];
 
         $context->addEffect('dispatches', $dispatches);
-    }
-
-    private function shouldSkip(ComponentContext $context): bool
-    {
-        return !$this->livewire->isLivewireRequest() || $context->mounting || isset($context->effects['redirect']);
     }
 
     /**
