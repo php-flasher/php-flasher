@@ -37,7 +37,14 @@ final class EchoTranslatorTest extends TestCase
     {
         $message = $this->translator->translate('Hello :name, :count new (:day)', [':name' => 'Ada', ':count' => 3, ':day' => null, ':roles' => ['admin']]);
 
-        $this->assertSame('Hello Ada, 3 new (:day)', $message);
+        $this->assertSame('Hello Ada, 3 new ()', $message);
+    }
+
+    public function testParameterWithoutItsMarkIsTheSameOne(): void
+    {
+        $this->assertSame('Your name was saved, Ada', $this->translator->translate('Your name was saved, :name', ['name' => 'Ada']));
+        $this->assertSame('50 of 100', $this->translator->translate('%done% of {all}', ['%done%' => 50, '{all}' => 100]));
+        $this->assertSame('Ada Lovelace', $this->translator->translate(':name_full', ['name' => 'Ada', 'name_full' => 'Ada Lovelace']));
     }
 
     /**

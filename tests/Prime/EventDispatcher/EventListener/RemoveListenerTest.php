@@ -38,5 +38,9 @@ final class RemoveListenerTest extends TestCase
         $hops = static fn (Envelope $envelope): ?int => $envelope->get(HopsStamp::class)?->getAmount();
         $this->assertSame([1, 2], array_map($hops, $event->getEnvelopesToKeep()));
         $this->assertSame([null, 2, 1, 3], array_map($hops, $envelopes), 'the page shows the notifications as they were');
+
+        // What this page does to the text, a translation for instance, is not for the next one
+        $envelopes[1]->setMessage('Bonjour');
+        $this->assertSame('', $event->getEnvelopesToKeep()[0]->getMessage());
     }
 }

@@ -44,6 +44,8 @@ final class ResponseManagerTest extends TestCase
         $resourceManager->method('populateResponse')->willReturnArgument(0);
 
         $storageManager = $this->createMock(StorageManagerInterface::class);
+        $storageManager->method('filter')->willReturn($envelopes);
+        $storageManager->expects($this->once())->method('remove')->with(...$envelopes);
         $eventDispatcher = $this->createMock(EventDispatcherInterface::class);
 
         $responseManager = new ResponseManager($resourceManager, $storageManager, $eventDispatcher);
@@ -140,7 +142,7 @@ final class ResponseManagerTest extends TestCase
                     };
 
                     const options = [];
-                    options.push({"envelopes":[],"scripts":[],"styles":[],"options":[],"context":[]});
+                    options.push({"envelopes":[{"title":"PHPFlasher","message":"success message","type":"success","options":[],"metadata":{"created_at":"2023-02-05 16:22:50","id":"1111"}},{"title":"yoeunes/toastr","message":"warning message","type":"warning","options":[],"metadata":{"created_at":"2023-02-06 16:22:50","id":"2222"}}],"scripts":[],"styles":[],"options":[],"context":[]});
                     /** {--FLASHER_REPLACE_ME--} **/
                     addScriptAndRender(mergeOptions(...options));
                     addRenderListener();
@@ -148,7 +150,7 @@ final class ResponseManagerTest extends TestCase
             </script>
         JAVASCRIPT;
 
-        $this->assertSame($response, $responseManager->render('html'));
+        $this->assertSame(str_replace('yoeunes/toastr', 'yoeunes\/toastr', $response), $responseManager->render('html'));
     }
 
     public function testItThrowsExceptionIfPresenterNotFound(): void

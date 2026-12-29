@@ -82,7 +82,7 @@ final class TranslatorTest extends TestCase
     {
         $translator = new Translator(new SymfonyTranslator('en'));
 
-        $this->assertSame('Welcome back, Ada! (:day)', $translator->translate('Welcome back, :name! (:day)', [':name' => 'Ada', ':day' => null, ':roles' => ['admin']]));
+        $this->assertSame('Welcome back, Ada! () :roles', $translator->translate('Welcome back, :name! (:day) :roles', [':name' => 'Ada', ':day' => null, ':roles' => ['admin']]));
     }
 
     public function testTranslateWithTranslatorBagInterfaceAndSpecificLocale(): void
