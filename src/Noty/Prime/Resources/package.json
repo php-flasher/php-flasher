@@ -1,6 +1,6 @@
 {
     "name": "@flasher/flasher-noty",
-    "version": "2.6.4",
+    "version": "2.6.5",
     "type": "module",
     "license": "MIT",
     "repository": {
@@ -16,7 +16,7 @@
         "ncu": "ncu -u"
     },
     "peerDependencies": {
-        "@flasher/flasher": "^2.6.4",
+        "@flasher/flasher": "^2.6.5",
         "noty": "^3.2.0-beta-deprecated"
     }
 }
