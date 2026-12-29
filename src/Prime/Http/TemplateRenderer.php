@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Flasher\Prime\Http;
 
 use Flasher\Prime\FlasherInterface;
+use Flasher\Prime\Response\Presenter\HtmlPresenter;
 
 /**
  * Prints the notifications where a template asks for them.
@@ -30,10 +31,10 @@ final readonly class TemplateRenderer
     public function render(RequestInterface $request, array $criteria = [], array $context = []): string
     {
         if (!$request instanceof RequestAttributesInterface) {
-            return $this->flasher->render('html', $criteria, $context);
+            return self::toText($this->flasher->render('html', $criteria, $context));
         }
 
-        $printed = self::getPrinted($request) ?? ['marks' => self::createMarks(), 'parts' => [], 'identifiers' => []];
+        $printed = self::getPrinted($request) ?? ['marks' => self::createMarks(), 'elements' => [], 'identifiers' => []];
 
         if ([] !== $printed['identifiers']) {
             // A notification of several hops stays in the storage: it is for the next page, not for the rest of this one
@@ -44,12 +45,10 @@ final readonly class TemplateRenderer
             $context[$name] ??= $mark;
         }
 
-        $html = $this->flasher->render('html', $criteria, $context);
+        $html = self::toText($this->flasher->render('html', $criteria, $context));
 
-        foreach (preg_split('/(?<=>)\s+(?=<)/', trim($html)) ?: [] as $part) {
-            if ($part !== $text = str_replace($printed['marks'], '', $part)) {
-                $printed['parts'][$text] = $part;
-            }
+        foreach (self::getElements($html) as [$element]) {
+            $printed['elements'][self::getKey(str_replace($printed['marks'], '', $element))] = $element;
         }
 
         $printed['identifiers'] = [...$printed['identifiers'], ...self::getIdentifiers($html)];
@@ -61,10 +60,16 @@ final readonly class TemplateRenderer
     /**
      * Whether the page holds a script that a template printed and that has no nonce.
      */
-    public static function isPrinted(RequestInterface $request, string $content): bool
+    public static function needsNonce(RequestInterface $request, string $content): bool
     {
-        foreach (self::getPrinted($request)['parts'] ?? [] as $text => $part) {
-            if (str_contains($content, (string) $text)) {
+        if (null === $printed = self::getPrinted($request)) {
+            return false;
+        }
+
+        foreach (self::getElements($content) as [$element]) {
+            $original = $printed['elements'][self::getKey($element)] ?? '';
+
+            if ($original !== str_replace($printed['marks'], '', $original)) {
                 return true;
             }
         }
@@ -81,23 +86,48 @@ final readonly class TemplateRenderer
     }
 
     /**
+     * Puts each script that a template printed as it was, with its nonce: the page may have lost its spaces, its
+     * comments or its quotes since then.
+     *
+     * The place of the next notifications is in the last of these scripts. It is looked for nowhere else in the page:
+     * a visitor may have written the same text.
+     *
      * @param array{csp_script_nonce?: ?string, csp_style_nonce?: ?string} $nonces
+     *
+     * @return array{page: string, place: ?int, identifiers: list<string>} the page, the place of the next notifications, and the ones these scripts show
      */
-    public static function addNonces(RequestInterface $request, string $content, array $nonces): string
+    public static function complete(RequestInterface $request, string $content, array $nonces): array
     {
-        $printed = self::getPrinted($request);
-
-        if (null === $printed || !isset($nonces['csp_script_nonce'], $nonces['csp_style_nonce'])) {
-            return $content;
+        if (null === $printed = self::getPrinted($request)) {
+            return ['page' => $content, 'place' => null, 'identifiers' => []];
         }
 
-        $marks = array_combine($printed['marks'], [$nonces['csp_script_nonce'], $nonces['csp_style_nonce']]);
+        $page = '';
+        $place = null;
+        $identifiers = [];
+        $end = 0;
 
-        return str_replace(
-            array_map(strval(...), array_keys($printed['parts'])),
-            array_map(static fn (string $part): string => strtr($part, $marks), array_values($printed['parts'])),
-            $content,
-        );
+        foreach (self::getElements($content) as [$element, $position]) {
+            if (null === $original = $printed['elements'][self::getKey($element)] ?? null) {
+                continue;
+            }
+
+            $page .= substr($content, $end, $position - $end);
+            $end = $position + \strlen($element);
+
+            if ([] !== $nonces || !str_contains($element, HtmlPresenter::FLASHER_REPLACE_ME)) {
+                $element = str_replace($printed['marks'], [$nonces['csp_script_nonce'] ?? '', $nonces['csp_style_nonce'] ?? ''], $original);
+            }
+
+            if (false !== $mark = strrpos($element, HtmlPresenter::FLASHER_REPLACE_ME)) {
+                $place = \strlen($page) + $mark;
+            }
+
+            $page .= $element;
+            $identifiers = [...$identifiers, ...self::getIdentifiers($original)];
+        }
+
+        return ['page' => $page.substr($content, $end), 'place' => $place, 'identifiers' => $identifiers];
     }
 
     /**
@@ -107,17 +137,64 @@ final readonly class TemplateRenderer
      */
     public static function getIdentifiers(string $html): array
     {
-        preg_match_all('/"id":("(?:[^"\\\\]|\\\\.)*+")/', $html, $matches);
+        preg_match_all('/options\.push\((\{.*})\);/', $html, $matches);
 
-        return array_values(array_filter(array_map(static fn (string $id): mixed => json_decode($id), $matches[1]), is_string(...)));
+        $identifiers = [];
+        foreach ($matches[1] as $json) {
+            /** @var array{envelopes?: list<array{metadata?: array{id?: string}}>, rendered?: list<array{id?: string}>}|null $options */
+            $options = json_decode($json, true);
+            $identifiers = [
+                ...$identifiers,
+                ...array_column(array_column($options['envelopes'] ?? [], 'metadata'), 'id'),
+                ...array_column($options['rendered'] ?? [], 'id'),
+            ];
+        }
+
+        return $identifiers;
     }
 
     /**
-     * @return array{marks: array{csp_script_nonce: string, csp_style_nonce: string}, parts: array<array-key, string>, identifiers: list<string>}|null
+     * A listener or a presenter of the application may give nothing, or an object that has a text.
+     */
+    public static function toText(mixed $html): string
+    {
+        return \is_string($html) || $html instanceof \Stringable ? (string) $html : '';
+    }
+
+    /**
+     * What can have a nonce.
+     *
+     * @return list<array{string, int}>
+     */
+    private static function getElements(string $html): array
+    {
+        $elements = [];
+
+        foreach (TagReader::read($html) as [$name, $element, $position]) {
+            if (\in_array($name, ['link', 'script', 'style'], true)) {
+                $elements[] = [$element, $position];
+            }
+        }
+
+        return $elements;
+    }
+
+    /**
+     * What is left of an element when a page is made smaller: its content, or its tag when it has none.
+     */
+    private static function getKey(string $element): string
+    {
+        $content = (string) preg_replace('~^<[^>]*+>|</\w++\s*+>$~', '', $element);
+
+        return str_replace([' ', "\t", "\r", "\n", str_replace(' ', '', HtmlPresenter::FLASHER_REPLACE_ME)], '', '' === trim($content) ? $element : $content);
+    }
+
+    /**
+     * @return array{marks: array{csp_script_nonce: string, csp_style_nonce: string}, elements: array<array-key, string>, identifiers: list<string>}|null
      */
     private static function getPrinted(RequestInterface $request): ?array
     {
-        /** @var array{marks: array{csp_script_nonce: string, csp_style_nonce: string}, parts: array<array-key, string>, identifiers: list<string>}|null $printed */
+        /** @var array{marks: array{csp_script_nonce: string, csp_style_nonce: string}, elements: array<array-key, string>, identifiers: list<string>}|null $printed */
         $printed = $request instanceof RequestAttributesInterface ? $request->getAttribute(self::ATTRIBUTE) : null;
 
         return $printed;

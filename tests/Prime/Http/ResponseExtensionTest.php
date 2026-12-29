@@ -6,11 +6,14 @@ namespace Flasher\Tests\Prime\Http;
 
 use Flasher\Prime\FlasherInterface;
 use Flasher\Prime\Http\Csp\ContentSecurityPolicyHandlerInterface;
+use Flasher\Prime\Http\RequestAttributesInterface;
 use Flasher\Prime\Http\RequestInterface;
 use Flasher\Prime\Http\ResponseExtension;
 use Flasher\Prime\Http\ResponseInterface;
+use Flasher\Prime\Http\TemplateRenderer;
 use Flasher\Prime\Response\Presenter\HtmlPresenter;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -42,6 +45,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -53,13 +57,8 @@ final class ResponseExtensionTest extends TestCase
             'hasHeader' => false,
             'removeHeader' => null,
             'getContent' => $contentBefore,
-            'setContent' => \Mockery::on(function ($content) use ($htmlResponse) {
-                $expectedContent = 'before content '.$htmlResponse."\n".' after content';
-                $this->assertSame($expectedContent, $content);
-
-                return true;
-            }),
         ]);
+        $response->expects('setContent')->with('before content '.$htmlResponse."\n</body> after content");
 
         $responseExtension = new ResponseExtension($flasher, $cspHandler);
         $modifiedResponse = $responseExtension->render($request, $response);
@@ -77,6 +76,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => true,
             'isHtmlRequestFormat' => false,
+            'hasHeader' => false,
         ]);
 
         $response->allows('getContent')->never();
@@ -100,6 +100,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -108,6 +109,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
         ]);
 
@@ -136,6 +138,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -144,6 +147,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
             'setContent' => \Mockery::any(),
         ]);
@@ -151,8 +155,7 @@ final class ResponseExtensionTest extends TestCase
         $responseExtension = new ResponseExtension($flasher, $cspHandler);
         $responseExtension->render($request, $response);
 
-        $htmlInjection = HtmlPresenter::FLASHER_REPLACE_ME === $placeholder ? \sprintf('options.push(%s);', $htmlResponse) : $htmlResponse;
-        $expectedContent = str_replace($placeholder, "{$htmlInjection}\n{$placeholder}", $contentBefore);
+        $expectedContent = str_replace($placeholder, "{$htmlResponse}\n{$placeholder}", $contentBefore);
 
         $response->shouldHaveReceived('setContent')->with($expectedContent)->once();
     }
@@ -182,6 +185,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -202,7 +206,6 @@ final class ResponseExtensionTest extends TestCase
 
     public static function placeholderProvider(): \Iterator
     {
-        yield [HtmlPresenter::FLASHER_REPLACE_ME];
         yield [HtmlPresenter::HEAD_END_PLACE_HOLDER];
         yield [HtmlPresenter::BODY_END_PLACE_HOLDER];
     }
@@ -222,6 +225,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -230,6 +234,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
         ]);
 
@@ -251,6 +256,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => '<body></body>',
         ]);
         $response->allows('setContent')->never();
@@ -383,9 +389,10 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
-            'setContent' => \Mockery::any(),
         ]);
+        $response->expects('setContent')->with(\Mockery::pattern('#'.preg_quote($htmlResponse, '#').'\n</(head|body)>#'));
 
         $responseExtension = new ResponseExtension($flasher, $cspHandler, ['#^/admin#']);
         $result = $responseExtension->render($request, $response);
@@ -403,6 +410,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -429,6 +437,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -455,6 +464,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -541,25 +551,30 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
-            'setContent' => \Mockery::any(),
         ]);
+        $response->expects('setContent')->with(\Mockery::pattern('#'.preg_quote($htmlResponse, '#').'\n</(head|body)>#'));
 
         // Test with invalid regex - should trigger warning but continue
         $invalidPatterns = ['[invalid regex'];
 
-        // Suppress the expected warning
-        $previousHandler = set_error_handler(fn () => true, \E_USER_WARNING);
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        }, \E_USER_WARNING);
 
         try {
             $responseExtension = new ResponseExtension($flasher, $cspHandler, $invalidPatterns);
-            $result = $responseExtension->render($request, $response);
-
-            // Should still render since invalid regex is skipped
-            $this->assertInstanceOf(ResponseInterface::class, $result);
+            $responseExtension->render($request, $response);
         } finally {
-            set_error_handler($previousHandler);
+            restore_error_handler();
         }
+
+        $this->assertCount(1, $warnings);
+        $this->assertStringContainsString('[invalid regex', $warnings[0]);
     }
 
     public function testRenderWithUnicodeContent(): void
@@ -569,8 +584,8 @@ final class ResponseExtensionTest extends TestCase
         $request = \Mockery::mock(RequestInterface::class);
         $response = \Mockery::mock(ResponseInterface::class);
 
-        $unicodeHtmlResponse = '<div></div>';
-        $contentBefore = '<!DOCTYPE html><html><head></head><body>'.HtmlPresenter::BODY_END_PLACE_HOLDER.'</body></html>';
+        $unicodeHtmlResponse = '<div>已保存 – 🎉</div>';
+        $contentBefore = '<!DOCTYPE html><html><head></head><body>Größe, 名前'.HtmlPresenter::BODY_END_PLACE_HOLDER.'</body></html>';
 
         $cspHandler->allows()->updateResponseHeaders($request, $response)->andReturn([]);
         $flasher->allows()->render('html', [], \Mockery::any())->andReturn($unicodeHtmlResponse);
@@ -578,6 +593,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -586,13 +602,10 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
-            'setContent' => \Mockery::on(function ($content) use ($unicodeHtmlResponse) {
-                $this->assertStringContainsString($unicodeHtmlResponse, $content);
-
-                return true;
-            }),
         ]);
+        $response->expects('setContent')->with("<!DOCTYPE html><html><head>{$unicodeHtmlResponse}\n</head><body>Größe, 名前</body></body></html>");
 
         $responseExtension = new ResponseExtension($flasher, $cspHandler);
         $result = $responseExtension->render($request, $response);
@@ -616,6 +629,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -624,6 +638,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
         ]);
 
@@ -656,6 +671,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -664,6 +680,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
         ]);
 
@@ -680,7 +697,7 @@ final class ResponseExtensionTest extends TestCase
         $responseExtension->render($request, $response);
     }
 
-    public function testRenderWithMultiplePlaceholdersUsesLast(): void
+    public function testScriptGoesInTheHeadWhenThePageHasBoth(): void
     {
         $flasher = \Mockery::mock(FlasherInterface::class);
         $cspHandler = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class);
@@ -688,7 +705,6 @@ final class ResponseExtensionTest extends TestCase
         $response = \Mockery::mock(ResponseInterface::class);
 
         $htmlResponse = '<div>Flasher notification</div>';
-        // Content with multiple placeholders - should use the last one found (BODY_END_PLACE_HOLDER)
         $contentBefore = '<html>'.HtmlPresenter::HEAD_END_PLACE_HOLDER.'<body>content'.HtmlPresenter::BODY_END_PLACE_HOLDER.'</body></html>';
 
         $cspHandler->allows()->updateResponseHeaders($request, $response)->andReturn([]);
@@ -697,6 +713,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -705,16 +722,11 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
         ]);
 
-        $response->expects('setContent')->once()->with(\Mockery::on(function ($content) use ($htmlResponse) {
-            // The injection should happen at the last placeholder found (strripos)
-            // Based on the code, it iterates through placeholders and uses the last position found
-            $this->assertStringContainsString($htmlResponse, $content);
-
-            return true;
-        }));
+        $response->expects('setContent')->with("<html>{$htmlResponse}\n</head><body>content</body></body></html>");
 
         $responseExtension = new ResponseExtension($flasher, $cspHandler);
         $responseExtension->render($request, $response);
@@ -737,6 +749,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -745,6 +758,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
         ]);
 
@@ -779,6 +793,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -787,6 +802,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
         ]);
 
@@ -805,13 +821,14 @@ final class ResponseExtensionTest extends TestCase
     {
         $flasher = \Mockery::mock(FlasherInterface::class);
         $cspHandler = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class);
-        $request = \Mockery::mock(RequestInterface::class, ['isXmlHttpRequest' => false, 'isHtmlRequestFormat' => true]);
+        $request = \Mockery::mock(RequestInterface::class, ['isXmlHttpRequest' => false, 'isHtmlRequestFormat' => true, 'hasHeader' => false]);
         $response = \Mockery::mock(ResponseInterface::class, [
             'isSuccessful' => true,
             'isHtml' => true,
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $page,
         ]);
         $response->allows('setContent');
@@ -844,7 +861,7 @@ final class ResponseExtensionTest extends TestCase
     {
         $flasher = \Mockery::mock(FlasherInterface::class, ['render' => $html]);
         $cspHandler = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class, ['updateResponseHeaders' => $nonces]);
-        $request = \Mockery::mock(RequestInterface::class, ['isXmlHttpRequest' => false, 'isHtmlRequestFormat' => true]);
+        $request = \Mockery::mock(RequestInterface::class, ['isXmlHttpRequest' => false, 'isHtmlRequestFormat' => true, 'hasHeader' => false]);
 
         $headers = array_filter(['Cache-Control' => $cacheControl, 'ETag' => '"page"', 'Last-Modified' => 'Tue, 29 Dec 2026 10:00:00 GMT'], is_string(...));
         $response = \Mockery::mock(ResponseInterface::class, [
@@ -853,6 +870,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => '<body></body>',
         ]);
         $response->allows('setContent');
@@ -905,18 +923,72 @@ final class ResponseExtensionTest extends TestCase
         yield 'message, kept by nobody' => [[], $message, 'no-store, private', 'no-store, private'];
         yield 'message, default of the frameworks' => [[], $message, 'no-cache, private', 'no-cache, private'];
         yield 'message, no cache header' => [[], $message, null, null];
+        yield 'message, a header kept by nobody' => [[], $message, 'max-age=60, no-cache="Set-Cookie"', 'no-cache="Set-Cookie", no-cache, private'];
         yield 'message, printed by a view' => [[], $view, 'public', 'no-cache, private'];
+    }
+
+    #[DataProvider('placeProvider')]
+    public function testScriptGoesInThePageItself(string $page, ?string $expected): void
+    {
+        $flasher = \Mockery::mock(FlasherInterface::class, ['render' => 'HERE']);
+        $cspHandler = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class, ['updateResponseHeaders' => []]);
+        $request = \Mockery::mock(RequestInterface::class, ['isXmlHttpRequest' => false, 'isHtmlRequestFormat' => true, 'hasHeader' => false]);
+        $response = \Mockery::mock(ResponseInterface::class, [
+            'isSuccessful' => true,
+            'isHtml' => true,
+            'isRedirection' => false,
+            'isAttachment' => false,
+            'isJson' => false,
+            'removeHeader' => null,
+            'getContent' => $page,
+        ]);
+
+        $content = null;
+        $response->allows('setContent')->andReturnUsing(static function (string $value) use (&$content): void {
+            $content = $value;
+        });
+
+        (new ResponseExtension($flasher, $cspHandler))->render($request, $response);
+
+        $this->assertSame($expected, $content);
+    }
+
+    /**
+     * @return iterable<string, array{string, ?string}>
+     */
+    public static function placeProvider(): iterable
+    {
+        $print = "<script>w.document.write('<html><head></head><body></body></html>')</script>";
+
+        yield 'page' => ['<head></head><body></body>', "<head>HERE\n</head><body></body>"];
+        yield 'page in capitals' => ['<HEAD></HEAD><BODY></BODY>', "<HEAD>HERE\n</HEAD><BODY></BODY>"];
+        yield 'page without a head' => ['<body></body>', "<body>HERE\n</body>"];
+        yield 'other page in a script of the body' => ["<head></head><body>$print</body>", "<head>HERE\n</head><body>$print</body>"];
+        yield 'other page in a script of the head' => ["<head>$print</head><body></body>", "<head>{$print}HERE\n</head><body></body>"];
+        yield 'other page in a script, no head' => ["<body>$print</body>", "<body>{$print}HERE\n</body>"];
+        yield 'other page in a script, and no page' => [$print, null];
+        yield 'other page in a comment' => ['<!-- <head></head> --><head></head>', "<!-- <head></head> --><head>HERE\n</head>"];
+        yield 'other page in a field' => ['<head></head><textarea><head></head></textarea>', "<head>HERE\n</head><textarea><head></head></textarea>"];
+        yield 'other page in a frame' => ['<head></head><iframe srcdoc="<head></head>"></iframe>', "<head>HERE\n</head><iframe srcdoc=\"<head></head>\"></iframe>"];
+        yield 'comment in a title' => ['<head><title>Use <!-- in HTML</title></head>', "<head><title>Use <!-- in HTML</title>HERE\n</head>"];
+        yield 'comment in a script' => ["<head><script>a = '<!--'</script></head>", "<head><script>a = '<!--'</script>HERE\n</head>"];
+        yield 'comment that has no end' => ['<head></head><body></body><!-- end', "<head>HERE\n</head><body></body><!-- end"];
+        yield 'many comments that have no end' => ['<body></body>'.str_repeat('<!--', 50000), "<body>HERE\n</body>".str_repeat('<!--', 50000)];
+        yield 'two ends of the body' => ['<body></body></body>', "<body></body>HERE\n</body>"];
+        yield 'mark that no template printed' => ['<head></head><p>'.HtmlPresenter::FLASHER_REPLACE_ME.'</p>', "<head>HERE\n</head><p>".HtmlPresenter::FLASHER_REPLACE_ME.'</p>'];
+        yield 'mark that no template printed, and no page' => ['<p>'.HtmlPresenter::FLASHER_REPLACE_ME.'</p>', null];
     }
 
     public function testRenderWithFlasherReplaceMePlaceholder(): void
     {
         $flasher = \Mockery::mock(FlasherInterface::class);
         $cspHandler = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class);
-        $request = \Mockery::mock(RequestInterface::class);
+        $request = $this->createRequestWithAttributes();
         $response = \Mockery::mock(ResponseInterface::class);
 
-        // Using FLASHER_REPLACE_ME placeholder triggers special handling
-        $contentBefore = 'content '.HtmlPresenter::FLASHER_REPLACE_ME.' more content';
+        $script = '<script>'.HtmlPresenter::FLASHER_REPLACE_ME.'</script>';
+        $printer = new TemplateRenderer(\Mockery::mock(FlasherInterface::class, ['render' => $script]));
+        $contentBefore = 'content '.$printer->render($request).' more content';
         $htmlResponse = '{"envelopes":[]}';
 
         $cspHandler->allows()->updateResponseHeaders($request, $response)->andReturn([]);
@@ -928,6 +1000,7 @@ final class ResponseExtensionTest extends TestCase
         $request->allows([
             'isXmlHttpRequest' => false,
             'isHtmlRequestFormat' => true,
+            'hasHeader' => false,
         ]);
 
         $response->allows([
@@ -936,6 +1009,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
         ]);
 
@@ -948,5 +1022,19 @@ final class ResponseExtensionTest extends TestCase
 
         $responseExtension = new ResponseExtension($flasher, $cspHandler);
         $responseExtension->render($request, $response);
+    }
+
+    private function createRequestWithAttributes(): RequestInterface&RequestAttributesInterface&MockInterface
+    {
+        $attributes = new \ArrayObject();
+        $request = \Mockery::mock(RequestInterface::class, RequestAttributesInterface::class);
+        $request->allows('getAttribute')->andReturnUsing(static function (string $name) use ($attributes): mixed {
+            return $attributes[$name] ?? null;
+        });
+        $request->allows('setAttribute')->andReturnUsing(static function (string $name, mixed $value) use ($attributes): void {
+            $attributes[$name] = $value;
+        });
+
+        return $request;
     }
 }

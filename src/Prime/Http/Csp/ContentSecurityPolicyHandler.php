@@ -163,7 +163,7 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
             // 'none' is invalid if it's not the only expression in the source list, so we leave it out
             $sources = array_filter($sources, static fn (string $source): bool => '\'none\'' !== strtolower($source));
 
-            if (!\in_array('\'unsafe-inline\'', $sources, true)) {
+            if (!\in_array('\'unsafe-inline\'', array_map(strtolower(...), $sources), true)) {
                 $sources[] = '\'unsafe-inline\'';
             }
 
@@ -215,6 +215,14 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
         if (isset($directivesSet[$type])) {
             $directives = $directivesSet[$type];
         } elseif (null === $directives = $this->getDirectiveFallback($directivesSet, $type)) {
+            return false;
+        }
+
+        // Browsers read these words in any case
+        $directives = array_map(strtolower(...), $directives);
+
+        // The scripts then need a nonce or a hash, the inline ones too
+        if (str_starts_with($type, 'script-') && \in_array('\'strict-dynamic\'', $directives, true)) {
             return false;
         }
 

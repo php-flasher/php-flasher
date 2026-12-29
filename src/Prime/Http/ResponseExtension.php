@@ -6,7 +6,6 @@ namespace Flasher\Prime\Http;
 
 use Flasher\Prime\FlasherInterface;
 use Flasher\Prime\Http\Csp\ContentSecurityPolicyHandlerInterface;
-use Flasher\Prime\Response\Presenter\HtmlPresenter;
 
 final readonly class ResponseExtension implements ResponseExtensionInterface
 {
@@ -26,6 +25,8 @@ final readonly class ResponseExtension implements ResponseExtensionInterface
     {
         if ($this->isPage($request, $response)) {
             $this->renderPage($request, $response);
+        } elseif ($request->hasHeader('X-PHPFlasher-Script-Nonce')) {
+            $this->renderPart($request, $response);
         }
 
         if (TemplateRenderer::hasPrintedNotification($request)) {
@@ -38,25 +39,28 @@ final readonly class ResponseExtension implements ResponseExtensionInterface
     private function renderPage(RequestInterface $request, ResponseInterface $response): void
     {
         $content = $response->getContent();
-        $placeHolder = $this->isRenderable($request, $response) ? $this->findPlaceHolder($content) : null;
+        $isRenderable = $this->isRenderable($request, $response)
+            && null !== (TemplateRenderer::complete($request, $content, [])['place'] ?? $this->findPlace($content));
 
         // The policy is also for what the template printed, on the pages where nothing else is added
-        if (null === $placeHolder && !TemplateRenderer::isPrinted($request, $content)) {
+        if (!$isRenderable && !TemplateRenderer::needsNonce($request, $content)) {
             return;
         }
 
         $nonces = $this->cspHandler->updateResponseHeaders($request, $response);
-        $page = TemplateRenderer::addNonces($request, $content, $nonces);
+        ['page' => $page, 'place' => $place, 'identifiers' => $printed] = TemplateRenderer::complete($request, $content, $nonces);
         $added = '';
 
-        if (null !== $placeHolder) {
-            $added = $this->renderNotifications($page, $placeHolder, $nonces);
-            $page = '' === $added ? $page : $this->insert($page, $placeHolder, $added);
+        if ($isRenderable) {
+            // A notification of several hops stays in the storage once the page shows it
+            $printed = array_values(array_unique([...$printed, ...TemplateRenderer::getIdentifiers($page)]));
+            $criteria = [] === $printed ? [] : ['except' => $printed];
+
+            $added = null === $place ? $this->renderScript($criteria, $nonces) : $this->renderNotifications($criteria);
+            $page = '' === $added ? $page : $this->insert($page, $place, $added);
         }
 
-        if ($page !== $content) {
-            $response->setContent($page);
-        }
+        $this->setContent($response, $content, $page);
 
         $hasNotification = 1 === preg_match('/"(?:envelopes|rendered)":\[\{/', $added);
 
@@ -66,43 +70,76 @@ final readonly class ResponseExtension implements ResponseExtensionInterface
     }
 
     /**
-     * @param array{csp_script_nonce?: ?string, csp_style_nonce?: ?string} $nonces
+     * A part of a page, that the browser asked for with the nonces of this page.
      */
-    private function renderNotifications(string $page, string $placeHolder, array $nonces): string
+    private function renderPart(RequestInterface $request, ResponseInterface $response): void
     {
-        if (HtmlPresenter::FLASHER_REPLACE_ME !== $placeHolder) {
-            return $this->flasher->render('html', [], [
-                'envelopes_only' => false,
-                'csp_script_nonce' => $nonces['csp_script_nonce'] ?? null,
-                'csp_style_nonce' => $nonces['csp_style_nonce'] ?? null,
-            ]);
+        $content = $response->getContent();
+
+        if (!TemplateRenderer::needsNonce($request, $content)) {
+            return;
         }
 
-        // A notification of several hops stays in the storage once the template has printed it
-        $printed = TemplateRenderer::getIdentifiers($page);
-
-        // The script that the template printed has its own nonces
-        return $this->flasher->render('html', [] === $printed ? [] : ['except' => $printed], ['envelopes_only' => true]);
+        if ([] !== $nonces = $this->cspHandler->updateResponseHeaders($request, $response)) {
+            $this->setContent($response, $content, TemplateRenderer::complete($request, $content, $nonces)['page']);
+            $this->keepForTheVisitor($response, false);
+        }
     }
 
-    private function insert(string $page, string $placeHolder, string $added): string
+    private function setContent(ResponseInterface $response, string $content, string $page): void
     {
-        $position = (int) strripos($page, $placeHolder);
+        if ($page === $content) {
+            return;
+        }
 
-        if (HtmlPresenter::FLASHER_REPLACE_ME !== $placeHolder) {
-            return substr($page, 0, $position).$added."\n".substr($page, $position);
+        $response->setContent($page);
+        $response->removeHeader('Content-Length');
+    }
+
+    /**
+     * @param array<string, mixed>                                         $criteria
+     * @param array{csp_script_nonce?: ?string, csp_style_nonce?: ?string} $nonces
+     */
+    private function renderScript(array $criteria, array $nonces): string
+    {
+        return TemplateRenderer::toText($this->flasher->render('html', $criteria, [
+            'envelopes_only' => false,
+            'csp_script_nonce' => $nonces['csp_script_nonce'] ?? null,
+            'csp_style_nonce' => $nonces['csp_style_nonce'] ?? null,
+        ]));
+    }
+
+    /**
+     * The script that the template printed has its own nonces.
+     *
+     * @param array<string, mixed> $criteria
+     */
+    private function renderNotifications(array $criteria): string
+    {
+        return TemplateRenderer::toText($this->flasher->render('html', $criteria, ['envelopes_only' => true]));
+    }
+
+    /**
+     * @param int|null $place the place in the script of the template, when there is one
+     */
+    private function insert(string $page, ?int $place, string $added): string
+    {
+        if (null === $place) {
+            $place = $this->findPlace($page) ?? \strlen($page);
+
+            return substr($page, 0, $place).$added."\n".substr($page, $place);
         }
 
         [$added, $html] = $this->extractHtml($added);
-        $page = substr($page, 0, $position).\sprintf('options.push(%s);', $added)."\n".substr($page, $position);
+        $page = substr($page, 0, $place).\sprintf('options.push(%s);', $added)."\n".substr($page, $place);
 
         if ('' === $html) {
             return $page;
         }
 
-        $position = (int) strripos(substr($page, 0, $position), '<script');
+        $place = (int) strripos(substr($page, 0, $place), '<script');
 
-        return substr($page, 0, $position).$html."\n".substr($page, $position);
+        return substr($page, 0, $place).$html."\n".substr($page, $place);
     }
 
     /**
@@ -124,15 +161,24 @@ final readonly class ResponseExtension implements ResponseExtensionInterface
         return [json_encode($options, \JSON_THROW_ON_ERROR | \JSON_HEX_TAG), $html];
     }
 
-    private function findPlaceHolder(string $content): ?string
+    /**
+     * The end of the head of the page, or of its body when it has no head.
+     */
+    private function findPlace(string $page): ?int
     {
-        foreach ([HtmlPresenter::FLASHER_REPLACE_ME, HtmlPresenter::HEAD_END_PLACE_HOLDER, HtmlPresenter::BODY_END_PLACE_HOLDER] as $placeHolder) {
-            if (false !== stripos($content, $placeHolder)) {
-                return $placeHolder;
+        $place = null;
+
+        foreach (TagReader::read($page) as [$name, , $position]) {
+            if ('/head' === $name) {
+                return $position;
+            }
+
+            if ('/body' === $name) {
+                $place = $position;
             }
         }
 
-        return null;
+        return $place;
     }
 
     /**
@@ -157,7 +203,8 @@ final readonly class ResponseExtension implements ResponseExtensionInterface
 
         $directives = array_diff($directives, ['public', 's-maxage'], $hasNotification ? ['max-age', 'immutable', 'stale-while-revalidate', 'stale-if-error'] : []);
 
-        if ($hasNotification && [] === array_intersect(['no-cache', 'no-store'], $directives)) {
+        // With a value, "no-cache" is for the headers it names and not for the page
+        if ($hasNotification && [] === array_intersect(['no-cache', 'no-store'], array_map(strtolower(...), array_keys($directives)))) {
             $directives['no-cache'] = 'no-cache';
         }
 
@@ -178,7 +225,18 @@ final readonly class ResponseExtension implements ResponseExtensionInterface
 
     private function isRenderable(RequestInterface $request, ResponseInterface $response): bool
     {
-        return $this->injectAssets && $response->isSuccessful() && !$this->isPathExcluded($request);
+        if (!$this->injectAssets || $this->isPathExcluded($request)) {
+            return false;
+        }
+
+        // Turbo takes its frame in the page and leaves the rest: the notifications are for the next page
+        if ($request->hasHeader('Turbo-Frame')) {
+            return false;
+        }
+
+        $isRefusedForm = $response instanceof ResponseStatusInterface && 422 === $response->getStatusCode();
+
+        return $isRefusedForm || $response->isSuccessful();
     }
 
     private function isPathExcluded(RequestInterface $request): bool

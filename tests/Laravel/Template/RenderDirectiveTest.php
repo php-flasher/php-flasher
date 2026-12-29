@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace Flasher\Tests\Laravel\Template;
 
+use Flasher\Prime\EventDispatcher\Event\ResponseEvent;
+use Flasher\Prime\EventDispatcher\EventDispatcherInterface;
+use Flasher\Prime\EventDispatcher\EventListener\EventListenerInterface;
 use Flasher\Prime\FlasherInterface;
+use Flasher\Prime\Response\Presenter\HtmlPresenter;
 use Flasher\Tests\Laravel\TestCase;
 use Illuminate\Foundation\Application;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\HtmlString;
 use Illuminate\Testing\TestResponse;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -99,6 +106,194 @@ final class RenderDirectiveTest extends TestCase
     protected function injectNoAsset(Application $app): void
     {
         $app['config']->set('flasher.inject_assets', false);
+    }
+
+    #[DataProvider('changedPageProvider')]
+    public function testPageThatChangesAfterItsTemplateShowsTheMessageOnce(string $pattern): void
+    {
+        $this->app->instance('change', new class($pattern) {
+            public function __construct(private readonly string $pattern)
+            {
+            }
+
+            public function handle(Request $request, \Closure $next): Response
+            {
+                $response = $next($request);
+
+                return $response->setContent((string) preg_replace($this->pattern, ' ', (string) $response->getContent()));
+            }
+        });
+
+        $page = $this->visit('@flasher_render', fn () => $this->flasher()->hops(2)->success('Saved'), self::POLICY, middleware: ['web', 'change']);
+
+        $html = (string) $page->getContent();
+        $this->assertSame(['Saved'], $this->messages($html));
+        $this->assertSame(1, preg_match("/'nonce-([^']+)'/", (string) $page->headers->get('Content-Security-Policy'), $policy));
+        $this->assertStringContainsString("class=\"flasher-js\" nonce='{$policy[1]}'", $html);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function changedPageProvider(): iterable
+    {
+        yield 'spaces collapsed' => ['~\s+~'];
+        yield 'spaces and comments removed' => ['~/\*.*?\*/|\s+~'];
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('visitorTextProvider')]
+    public function testTextOfAVisitorIsNoPlaceForAMessage(string $template, string $text, array $expected): void
+    {
+        $response = $this->visit(\sprintf($template, $text), fn () => $this->flasher()->success('No result'));
+
+        $html = (string) $response->getContent();
+        $this->assertStringContainsString($text, $html);
+        $this->assertSame($expected, $this->messages($html));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<string>}>
+     */
+    public static function visitorTextProvider(): iterable
+    {
+        $mark = HtmlPresenter::FLASHER_REPLACE_ME;
+        $field = "<input name=\"q\" value=\"$mark onfocus=alert(1) autofocus y\">";
+        $late = "@php(app('flasher')->success('Late'))";
+
+        yield 'in a field' => ['%s', $field, ['No result']];
+        yield 'in a text' => ['%s', "<p>$mark</p>", ['No result']];
+        yield 'in a comment of the page' => ['%s', "<!-- $mark -->", ['No result']];
+        yield 'before the script of the template' => ["%s @flasher_render $late", $field, ['No result', 'Late']];
+        yield 'after the script of the template' => ["@flasher_render $late %s", $field, ['No result', 'Late']];
+    }
+
+    #[DataProvider('templateProvider')]
+    public function testPageKeptByTheApplicationShowsTheMessageOfTheVisitor(string $template): void
+    {
+        $page = Blade::render("<!DOCTYPE html><html><head></head><body>$template</body></html>", deleteCachedView: true);
+
+        Route::middleware('web')->get('/kept', function () use ($page) {
+            $this->flasher()->success('Saved');
+
+            return response($page, 200, self::POLICY);
+        });
+        config()->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
+
+        $response = $this->get('/kept')->assertOk();
+
+        $html = (string) $response->getContent();
+        $this->assertSame(['Saved'], $this->messages($html));
+        $this->assertSame(1, preg_match("/'nonce-([^']+)'/", (string) $response->headers->get('Content-Security-Policy'), $policy));
+        $this->assertMatchesRegularExpression("~<script\b[^>]* nonce='$policy[1]'[^>]*>(?:(?!</script>).)*\"message\":\"Saved\"~s", $html);
+    }
+
+    #[DataProvider('pageProvider')]
+    public function testRefusedFormShowsItsMessage(string $template): void
+    {
+        $refused = $this->visit($template, fn () => $this->flasher()->error('Correct the form'), status: 422);
+        $this->assertSame(['Correct the form'], $this->messages((string) $refused->getContent()));
+
+        $next = $this->visit($template, path: '/next');
+        $this->assertSame([], $this->messages((string) $next->getContent()));
+    }
+
+    public function testErrorPageLeavesTheMessageToTheNextOne(): void
+    {
+        $error = $this->visit('', fn () => $this->flasher()->success('Saved'), status: 500);
+        $this->assertStringNotContainsString('flasher-js', (string) $error->getContent());
+
+        $next = $this->visit('', path: '/next');
+        $this->assertSame(['Saved'], $this->messages((string) $next->getContent()));
+    }
+
+    public function testFrameLeavesTheMessageToTheNextPage(): void
+    {
+        // Turbo keeps the frame, and nothing else of the page
+        $frame = $this->withHeader('Turbo-Frame', 'form')->visit('<turbo-frame id="form"></turbo-frame>', fn () => $this->flasher()->success('Saved'));
+        $this->assertStringNotContainsString('flasher-js', (string) $frame->getContent());
+
+        $next = $this->flushHeaders()->visit('', path: '/next');
+        $this->assertSame(['Saved'], $this->messages((string) $next->getContent()));
+    }
+
+    #[DataProvider('pageProvider')]
+    public function testLengthOfThePageIsNotTheOneBeforeTheScript(string $template): void
+    {
+        $response = $this->visit($template, fn () => $this->flasher()->success('Saved'), ['Content-Length' => '71', ...self::POLICY]);
+
+        $this->assertSame(['Saved'], $this->messages((string) $response->getContent()));
+        $this->assertFalse($response->headers->has('Content-Length'));
+    }
+
+    #[DataProvider('listenerProvider')]
+    public function testListenerChoosesWhatIsPrinted(string $template, mixed $printed, string $expected): void
+    {
+        $dispatcher = $this->app->make('flasher.event_dispatcher');
+        $this->assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
+        $dispatcher->addListener(new class($printed) implements EventListenerInterface {
+            public function __construct(private readonly mixed $printed)
+            {
+            }
+
+            public function __invoke(ResponseEvent $event): void
+            {
+                $event->setResponse($this->printed);
+            }
+
+            public function getSubscribedEvents(): string
+            {
+                return ResponseEvent::class;
+            }
+        });
+
+        $response = $this->visit($template, fn () => $this->flasher()->success('Saved'));
+
+        $this->assertSame($expected, preg_replace('/\s+/', '', (string) $response->getContent()));
+    }
+
+    /**
+     * @return iterable<string, array{string, mixed, string}>
+     */
+    public static function listenerProvider(): iterable
+    {
+        yield 'nothing' => ['', null, '<!DOCTYPEhtml><html><head></head><body></body></html>'];
+        yield 'nothing, in the template' => ['@flasher_render', null, '<!DOCTYPEhtml><html><head></head><body></body></html>'];
+        yield 'object that has a text' => ['', new HtmlString('<b>Mine</b>'), '<!DOCTYPEhtml><html><head><b>Mine</b></head><body></body></html>'];
+    }
+
+    #[DataProvider('pageProvider')]
+    public function testMessageThatIsNotUtf8IsShown(string $template): void
+    {
+        $response = $this->visit($template, fn () => $this->flasher()->success("caf\xe9 cr\u{e8}me"));
+
+        $this->assertSame(["caf\u{FFFD} cr\u{e8}me"], $this->messages((string) $response->getContent()));
+    }
+
+    #[DataProvider('givenNonceProvider')]
+    public function testPartOfAPageHasTheNonceOfThisPage(string $nonce, string $expected): void
+    {
+        $response = $this->withHeaders([
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-PHPFlasher-Script-Nonce' => $nonce,
+            'X-PHPFlasher-Style-Nonce' => $nonce,
+        ])->visit('@flasher_render', fn () => $this->flasher()->success('Saved'), ['Cache-Control' => 'public, max-age=60']);
+
+        $html = (string) $response->getContent();
+        $this->assertSame(['Saved'], $this->messages($html));
+        $this->assertStringContainsString("class=\"flasher-js\" nonce='$expected'", $html);
+        $this->assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function givenNonceProvider(): iterable
+    {
+        yield 'a nonce' => ['abcdef', 'abcdef'];
+        yield 'no nonce' => ['<!--<script>', ''];
     }
 
     #[DefineEnvironment('injectNoAsset')]

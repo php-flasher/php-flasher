@@ -165,12 +165,13 @@ final class HtmlPresenter implements PresenterInterface
 
     /**
      * Without "<" and ">", a value cannot break out of the inline script (e.g. "<!--<script>").
+     * The notifications have left the storage: a message that is not UTF-8 is shown as well as it can be.
      *
      * @throws \JsonException
      */
     private function encode(mixed $value): string
     {
-        return json_encode($value, \JSON_THROW_ON_ERROR | \JSON_HEX_TAG);
+        return json_encode($value, \JSON_THROW_ON_ERROR | \JSON_HEX_TAG | \JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
     private function getLivewireListenerScript(): string

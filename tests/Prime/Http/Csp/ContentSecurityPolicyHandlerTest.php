@@ -104,13 +104,13 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
     #[DataProvider('policyProvider')]
     public function testEveryPolicyHasTheNonce(string $policy, string $expected): void
     {
-        $this->nonceGeneratorMock->method('generate')->willReturn('abc');
+        $this->nonceGeneratorMock->method('generate')->willReturnOnConsecutiveCalls('abc', 'def');
         $headers = $this->useHeaders(['Content-Security-Policy' => $policy]);
 
         $nonces = $this->cspHandler->updateResponseHeaders($this->requestMock, $this->responseMock);
 
-        $this->assertSame($expected, $headers['Content-Security-Policy']);
-        $this->assertSame($policy === $expected ? [] : ['csp_script_nonce' => 'abc', 'csp_style_nonce' => 'abc'], $nonces);
+        $this->assertSame(['Content-Security-Policy' => $expected], $headers->getArrayCopy());
+        $this->assertSame($policy === $expected ? [] : ['csp_script_nonce' => 'abc', 'csp_style_nonce' => 'def'], $nonces);
     }
 
     /**
@@ -119,10 +119,18 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
     public static function policyProvider(): iterable
     {
         yield 'one' => ["script-src 'self'", "script-src 'self' 'unsafe-inline' 'nonce-abc'"];
-        yield 'several' => ["script-src 'self', frame-ancestors 'none', style-src 'self'", "script-src 'self' 'unsafe-inline' 'nonce-abc', frame-ancestors 'none', style-src 'self' 'unsafe-inline' 'nonce-abc'"];
+        yield 'several' => ["script-src 'self', frame-ancestors 'none', style-src 'self'", "script-src 'self' 'unsafe-inline' 'nonce-abc', frame-ancestors 'none', style-src 'self' 'unsafe-inline' 'nonce-def'"];
+        yield 'elements only' => ["script-src-elem 'self'; style-src-elem 'self'", "script-src-elem 'self' 'unsafe-inline' 'nonce-abc'; style-src-elem 'self' 'unsafe-inline' 'nonce-def'"];
+        yield 'nothing allowed' => ["default-src 'none'", "default-src 'none'; script-src 'unsafe-inline' 'nonce-abc'; style-src 'unsafe-inline' 'nonce-def'"];
+        yield 'no script allowed, in capitals' => ["script-src 'NONE'", "script-src 'unsafe-inline' 'nonce-abc'"];
+        yield 'scripts that load the others' => ["script-src 'strict-dynamic' 'unsafe-inline' https:", "script-src 'strict-dynamic' 'unsafe-inline' https: 'nonce-abc'"];
+        yield 'scripts that load the others, in capitals' => ["default-src 'Strict-Dynamic' 'unsafe-inline'", "default-src 'Strict-Dynamic' 'unsafe-inline'; script-src 'Strict-Dynamic' 'unsafe-inline' 'nonce-abc'"];
         yield 'a directive given twice, the first one counts' => ["script-src 'self'; script-src *", "script-src 'self' 'unsafe-inline' 'nonce-abc'"];
         yield 'a directive in capitals' => ["Script-Src  'self'", "script-src 'self' 'unsafe-inline' 'nonce-abc'"];
         yield 'nothing to add' => ["img-src 'self'; frame-ancestors 'none'", "img-src 'self'; frame-ancestors 'none'"];
+        yield 'inline scripts allowed, in capitals' => ["script-src 'self' 'Unsafe-Inline'", "script-src 'self' 'Unsafe-Inline'"];
+        yield 'a nonce in capitals beside them' => ["script-src 'unsafe-inline' 'NONCE-xyz'", "script-src 'unsafe-inline' 'NONCE-xyz' 'nonce-abc'"];
+        yield 'a hash in capitals beside them' => ["script-src 'unsafe-inline' 'SHA256-xyz='", "script-src 'unsafe-inline' 'SHA256-xyz=' 'nonce-abc'"];
         yield 'inline scripts allowed' => ["script-src 'self' 'unsafe-inline'", "script-src 'self' 'unsafe-inline'"];
     }
 
@@ -379,6 +387,7 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
         $nonces = $this->cspHandler->updateResponseHeaders($this->requestMock, $this->responseMock);
 
         $this->assertNotEmpty($nonces);
+        $this->assertSame("default-src 'none'; script-src 'unsafe-inline' 'nonce-testnonce'; style-src 'unsafe-inline' 'nonce-testnonce'", $headers['Content-Security-Policy']);
     }
 
     public function testUpdateResponseHeadersWithUnsafeInlineAndNonce(): void
@@ -779,9 +788,7 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
 
         $this->assertNotEmpty($nonces);
 
-        $resultCsp = $headers['Content-Security-Policy'];
-        // Both directives should have nonces added
-        $this->assertStringContainsString("'nonce-elemnonce'", $resultCsp);
+        $this->assertSame("script-src-elem 'self' 'unsafe-inline' 'nonce-elemnonce'; style-src-elem 'self' 'unsafe-inline' 'nonce-elemnonce'", $headers['Content-Security-Policy']);
     }
 
     public function testHandlesMultipleCspHeaders(): void

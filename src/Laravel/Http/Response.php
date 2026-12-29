@@ -5,14 +5,20 @@ declare(strict_types=1);
 namespace Flasher\Laravel\Http;
 
 use Flasher\Prime\Http\ResponseInterface;
+use Flasher\Prime\Http\ResponseStatusInterface;
 use Illuminate\Http\Response as LaravelResponse;
 use Symfony\Component\HttpFoundation\JsonResponse as SymfonyJsonResponse;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
-final readonly class Response implements ResponseInterface
+final readonly class Response implements ResponseInterface, ResponseStatusInterface
 {
     public function __construct(private SymfonyResponse $response)
     {
+    }
+
+    public function getStatusCode(): int
+    {
+        return $this->response->getStatusCode();
     }
 
     public function isRedirection(): bool

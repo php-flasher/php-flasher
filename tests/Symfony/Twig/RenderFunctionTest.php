@@ -5,32 +5,35 @@ declare(strict_types=1);
 namespace Flasher\Tests\Symfony\Twig;
 
 use Flasher\Prime\FlasherInterface;
+use Flasher\Prime\Notification\Envelope;
+use Flasher\Prime\Response\Presenter\HtmlPresenter;
+use Flasher\Prime\Response\Presenter\PresenterInterface;
+use Flasher\Prime\Response\Response as PrimeResponse;
+use Flasher\Prime\Response\ResponseManager;
 use Flasher\Tests\Symfony\Fixtures\FlasherKernel;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\HttpCache\HttpCache;
 use Symfony\Component\HttpKernel\HttpCache\Store;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Contracts\Translation\LocaleAwareInterface;
 use Twig\Environment;
 
 final class RenderFunctionTest extends TestCase
 {
     private const LAYOUT = '<!DOCTYPE html><html><head></head><body>%s</body></html>';
 
-    private FlasherKernel $kernel;
+    private ?FlasherKernel $kernel = null;
 
     /** @var array<string, string|null> */
     private array $cookies = [];
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        $this->boot();
-    }
 
     protected function tearDown(): void
     {
@@ -45,7 +48,6 @@ final class RenderFunctionTest extends TestCase
     #[DataProvider('pageProvider')]
     public function testScriptHasTheNonceOfThePolicy(array $config, int $status): void
     {
-        $this->shutdown();
         $this->boot($config);
 
         $response = $this->visit(function () use ($status) {
@@ -70,6 +72,101 @@ final class RenderFunctionTest extends TestCase
         yield 'no asset injected' => [['inject_assets' => false], 200];
     }
 
+    #[DataProvider('changedPageProvider')]
+    public function testPageThatChangesAfterItsTemplateShowsTheMessageOnce(string $pattern): void
+    {
+        $dispatcher = $this->kernel()->getContainer()->get('event_dispatcher');
+        $this->assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
+        $dispatcher->addListener(KernelEvents::RESPONSE, static function (ResponseEvent $event) use ($pattern): void {
+            $event->getResponse()->setContent((string) preg_replace($pattern, ' ', (string) $event->getResponse()->getContent()));
+        });
+
+        $response = $this->visit(function () {
+            $this->flasher()->hops(2)->success('Saved');
+
+            return $this->page('{{ flasher_render() }}');
+        });
+
+        $this->assertScriptHasTheNonceOfThePolicy($response);
+        $this->assertSame(['Saved'], $this->messages((string) $response->getContent()));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function changedPageProvider(): iterable
+    {
+        yield 'spaces collapsed' => ['~\s+~'];
+        yield 'spaces and comments removed' => ['~/\*.*?\*/|\s+~'];
+    }
+
+    public function testNotificationIsTranslatedOnEachOfItsPages(): void
+    {
+        $page = function (string $locale, bool $isNew): string {
+            $response = $this->visit(function () use ($locale, $isNew) {
+                $translator = $this->service('translator');
+                $this->assertInstanceOf(LocaleAwareInterface::class, $translator);
+                $translator->setLocale($locale);
+
+                if ($isNew) {
+                    $this->flasher()->hops(2)->success('success');
+                }
+
+                return $this->page('{{ flasher_render() }}');
+            });
+
+            return implode('', $this->messages((string) $response->getContent()));
+        };
+
+        $this->assertSame('Succès', $page('fr', true));
+        $this->assertSame('Success', $page('en', false));
+    }
+
+    public function testTextOfAVisitorIsNoPlaceForAMessage(): void
+    {
+        $field = \sprintf('<input name="q" value="%s onfocus=alert(1) autofocus y">', HtmlPresenter::FLASHER_REPLACE_ME);
+
+        foreach ([$field, "{{ flasher_render() }}$field"] as $template) {
+            $response = $this->visit(function () use ($template) {
+                $page = $this->page($template);
+                $this->flasher()->success('No result');
+
+                return $page;
+            });
+
+            $html = (string) $response->getContent();
+            $this->assertStringContainsString($field, $html);
+            $this->assertSame(['No result'], $this->messages($html));
+        }
+    }
+
+    public function testRefusedFormShowsItsMessage(): void
+    {
+        $response = $this->visit(function () {
+            $this->flasher()->error('Correct the form');
+
+            return $this->page('')->setStatusCode(422);
+        });
+
+        $this->assertSame(['Correct the form'], $this->messages((string) $response->getContent()));
+    }
+
+    public function testNothingIsAddedToAPageWhenAssetsAreNotInjected(): void
+    {
+        $page = function () {
+            $this->flasher()->success('Saved');
+
+            return $this->page('<p>Hello</p>');
+        };
+
+        $this->assertSame(['Saved'], $this->messages((string) $this->visit($page)->getContent()));
+
+        $this->boot(['inject_assets' => false]);
+        $response = $this->visit($page);
+        $this->assertStringNotContainsString('flasher', (string) $response->getContent());
+        $this->assertSame("script-src 'self'", $response->headers->get('Content-Security-Policy'));
+    }
+
     /**
      * @param array<string, string> $headers
      */
@@ -80,7 +177,7 @@ final class RenderFunctionTest extends TestCase
             $this->flasher()->success('Saved');
 
             $fragment = $request->duplicate(attributes: ['_controller' => fn () => new Response($this->template('{{ flasher_render() }}'), 200, $headers)]);
-            $content = (string) $this->kernel->handle($fragment, HttpKernelInterface::SUB_REQUEST)->getContent();
+            $content = (string) $this->kernel()->handle($fragment, HttpKernelInterface::SUB_REQUEST)->getContent();
 
             return $this->page($content.'{{ flasher_render() }}');
         });
@@ -129,11 +226,10 @@ final class RenderFunctionTest extends TestCase
     #[DataProvider('cachedPageProvider')]
     public function testHeaderOfAVisitorIsNotInThePageOfTheNextOnes(array $config, string $template): void
     {
-        $this->shutdown();
         $this->boot($config);
 
         $directory = sys_get_temp_dir().'/flasher-http-cache-'.bin2hex(random_bytes(8));
-        $cache = new HttpCache($this->kernel, new Store($directory), null, ['debug' => true]);
+        $cache = new HttpCache($this->kernel(), new Store($directory), null, ['debug' => true]);
         $page = fn () => (new Response($this->template(\sprintf(self::LAYOUT, $template))))->setPublic()->setSharedMaxAge(600);
 
         $requests = [];
@@ -144,7 +240,7 @@ final class RenderFunctionTest extends TestCase
 
         $cache->handle($requests[0]);
         $response = $cache->handle($requests[1]);
-        (new \Symfony\Component\Filesystem\Filesystem())->remove($directory);
+        (new Filesystem())->remove($directory);
 
         $this->assertStringContainsString('fresh', (string) $response->headers->get('X-Symfony-Cache'));
         $this->assertStringContainsString('class="flasher-js"', (string) $response->getContent());
@@ -167,7 +263,6 @@ final class RenderFunctionTest extends TestCase
     #[DataProvider('viewProvider')]
     public function testMessageAddedAfterTheTemplateIsShown(array $config): void
     {
-        $this->shutdown();
         $this->boot($config);
 
         $response = $this->visit(function () {
@@ -181,6 +276,7 @@ final class RenderFunctionTest extends TestCase
         $html = (string) $response->getContent();
         $this->assertSame(1, substr_count($html, 'First'));
         $this->assertSame(1, substr_count($html, 'Second'));
+        $this->assertStringContainsString([] === $config ? '"message":"Second"' : '<div class="notification">Second</div>', $html);
         $this->assertSame(1, substr_count($html, 'class="flasher-js"'));
     }
 
@@ -190,7 +286,6 @@ final class RenderFunctionTest extends TestCase
     #[DataProvider('viewProvider')]
     public function testMessageOfTwoHopsIsOnTwoPages(array $config): void
     {
-        $this->shutdown();
         $this->boot($config);
 
         $pages = [];
@@ -218,20 +313,54 @@ final class RenderFunctionTest extends TestCase
         yield 'a view' => [['plugins' => ['flasher' => ['view' => 'notification.html.twig']]]];
     }
 
+    #[DataProvider('componentProvider')]
+    public function testComponentShowsTheMessages(string $template): void
+    {
+        $this->boot(components: true);
+
+        $response = $this->visit(function () use ($template) {
+            $this->flasher()->success('Saved');
+
+            return $this->page($template);
+        });
+
+        $this->assertScriptHasTheNonceOfThePolicy($response);
+        $this->assertSame(['Saved'], $this->messages((string) $response->getContent()));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function componentProvider(): iterable
+    {
+        yield 'tag' => ['<twig:flasher />'];
+        yield 'function' => ["{{ component('flasher') }}"];
+        yield 'one property' => ['<twig:flasher :criteria="{limit: 1}" class="messages" />'];
+    }
+
     public function testComponentUsesItsProperties(): void
     {
+        $this->boot(['inject_assets' => false], components: true);
+
         $response = $this->visit(function () {
             $this->flasher()->success('First');
             $this->flasher()->success('Second');
+            $responseManager = $this->service('flasher.response_manager');
+            $this->assertInstanceOf(ResponseManager::class, $responseManager);
+            $responseManager->addPresenter('text', new class implements PresenterInterface {
+                public function render(PrimeResponse $response): string
+                {
+                    return implode(', ', array_map(static fn (Envelope $envelope): string => $envelope->getMessage(), $response->getEnvelopes()));
+                }
+            });
 
-            return $this->page("{% include '@FlasherSymfony/components/flasher.html.twig' with {attributes: '', criteria: {limit: 1}, presenter: 'html', context: {csp_script_nonce: 'mine'}} only %}");
+            return $this->page("{{ component('flasher', {criteria: {limit: 1}, context: {csp_script_nonce: 'mine'}}) }}<pre>{{ component('flasher', {presenter: 'text'}) }}</pre>");
         });
 
         $html = (string) $response->getContent();
         $this->assertStringContainsString(" nonce='mine'", $html);
-        $this->assertSame(1, preg_match('/options\.push\((\{"envelopes".*\})\);/', $html, $first));
-        $this->assertStringContainsString('"message":"First"', $first[1]);
-        $this->assertStringNotContainsString('"message":"Second"', $first[1]);
+        $this->assertSame(['First'], $this->messages($html));
+        $this->assertMatchesRegularExpression('~<pre><div >\s*Second\s*</div>\s*</pre>~', $html);
     }
 
     public function testMessageOfTwoHopsIsShownOnceOnEachPage(): void
@@ -256,15 +385,32 @@ final class RenderFunctionTest extends TestCase
         $this->assertSame([$policy[1]], array_values(array_unique([...$scripts[1], ...$this->nonces((string) $response->getContent())])));
     }
 
-    private function boot(array ...$configs): void
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function boot(array $config = [], bool $components = false): FlasherKernel
     {
-        $this->kernel = new FlasherKernel(...$configs);
+        $this->shutdown();
+
+        $this->kernel = new FlasherKernel(configs: [$config], components: $components);
         $this->kernel->boot();
+
+        return $this->kernel;
+    }
+
+    private function kernel(): FlasherKernel
+    {
+        return $this->kernel ?? $this->boot();
     }
 
     private function shutdown(): void
     {
+        if (null === $this->kernel) {
+            return;
+        }
+
         $this->kernel->shutdown();
+        $this->kernel = null;
 
         // Symfony registers an exception handler when a debug kernel boots
         restore_exception_handler();
@@ -277,12 +423,18 @@ final class RenderFunctionTest extends TestCase
 
     private function template(string $template): string
     {
-        $container = $this->kernel->getContainer()->get('test.service_container');
-        $this->assertInstanceOf(ContainerInterface::class, $container);
-        $twig = $container->get('twig');
+        $twig = $this->service('twig');
         $this->assertInstanceOf(Environment::class, $twig);
 
         return $twig->createTemplate($template)->render();
+    }
+
+    private function service(string $name): ?object
+    {
+        $container = $this->kernel()->getContainer()->get('test.service_container');
+        $this->assertInstanceOf(ContainerInterface::class, $container);
+
+        return $container->get($name);
     }
 
     /**
@@ -293,19 +445,19 @@ final class RenderFunctionTest extends TestCase
         $request = Request::create('/', cookies: $this->cookies, server: $server);
         $request->attributes->set('_controller', $controller);
 
-        $response = $this->kernel->handle($request);
+        $response = $this->kernel()->handle($request);
         foreach ($response->headers->getCookies() as $cookie) {
             $this->cookies[$cookie->getName()] = $cookie->getValue();
         }
 
-        $this->kernel->terminate($request, $response);
+        $this->kernel()->terminate($request, $response);
 
         return $response;
     }
 
     private function flasher(): FlasherInterface
     {
-        $flasher = $this->kernel->getContainer()->get('flasher');
+        $flasher = $this->kernel()->getContainer()->get('flasher');
         $this->assertInstanceOf(FlasherInterface::class, $flasher);
 
         return $flasher;
