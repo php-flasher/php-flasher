@@ -93,6 +93,26 @@ describe('NotyfPlugin', () => {
             expect(mockNotyfInstance.view.a11yContainer.dataset.turboTemporary).toBe('')
         })
 
+        it.each(['click', 'dismiss'])('should dispatch %s event from the notification', (eventName) => {
+            // As in Notyf, only the notification has on(), not the Notyf instance
+            const notification = { on: vi.fn() }
+            mockOpen.mockReturnValueOnce(notification)
+            const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+            const listener = vi.fn()
+            window.addEventListener(`flasher:notyf:${eventName}`, listener, { once: true })
+
+            const envelope = createEnvelope()
+            plugin.renderEnvelopes([envelope])
+
+            const event = new Event('click')
+            const callback = notification.on.mock.calls.find(([name]) => name === eventName)?.[1]
+            callback?.({ target: notification, event })
+
+            expect(consoleSpy).not.toHaveBeenCalled()
+            expect(listener).toHaveBeenCalledTimes(1)
+            expect(listener.mock.calls[0][0].detail).toEqual({ envelope, event })
+        })
+
         it('should handle errors gracefully', () => {
             const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
             mockOpen.mockImplementationOnce(() => {

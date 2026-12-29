@@ -2,7 +2,8 @@ import { AbstractPlugin } from '@flasher/flasher/dist/plugin'
 import type { Envelope, Options } from '@flasher/flasher/dist/types'
 
 import { Notyf } from 'notyf'
-import type { INotyfOptions } from 'notyf/notyf.options'
+import type { NotyfNotification } from 'notyf/notyf.models'
+import type { INotyfOptions, NotyfEvent } from 'notyf/notyf.options'
 import 'notyf/notyf.min.css'
 
 export default class NotyfPlugin extends AbstractPlugin {
@@ -97,28 +98,15 @@ export default class NotyfPlugin extends AbstractPlugin {
         }
     }
 
-    private attachEventListeners(notification: unknown, envelope: Envelope): void {
-        if (!this.notyf) {
-            return
-        }
-
-        // Notyf supports events at runtime but types don't include them
-        const notyf = this.notyf as unknown as {
-            on: (event: string, callback: (params: { target: unknown, event: Event }) => void) => void
-        }
-
+    private attachEventListeners(notification: NotyfNotification, envelope: Envelope): void {
         // Listen for click events
-        notyf.on('click', ({ target, event }) => {
-            if (target === notification) {
-                this.dispatchEvent('flasher:notyf:click', envelope, { event })
-            }
+        notification.on('click' as NotyfEvent, ({ event }) => {
+            this.dispatchEvent('flasher:notyf:click', envelope, { event })
         })
 
         // Listen for dismiss events
-        notyf.on('dismiss', ({ target, event }) => {
-            if (target === notification) {
-                this.dispatchEvent('flasher:notyf:dismiss', envelope, { event })
-            }
+        notification.on('dismiss' as NotyfEvent, ({ event }) => {
+            this.dispatchEvent('flasher:notyf:dismiss', envelope, { event })
         })
     }
 
