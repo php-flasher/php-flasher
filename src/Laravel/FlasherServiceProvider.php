@@ -302,7 +302,7 @@ final class FlasherServiceProvider extends PluginServiceProvider
                 $expression = substr($expression, 1, -1);
             }
 
-            return "<?php app('flasher')->render('html', $expression); ?>";
+            return "<?php echo app('flasher')->render('html', $expression); ?>";
         });
 
         $blade->component(FlasherComponent::class, 'flasher');

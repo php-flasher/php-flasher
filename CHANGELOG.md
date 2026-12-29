@@ -1,5 +1,11 @@
 # CHANGELOG for 2.x
 
+## [Unreleased](https://github.com/php-flasher/php-flasher/compare/v2.6.5...2.x)
+
+### Fixed
+
+* fix [Laravel] Print the notifications where `@flasher_render` is. The directive printed nothing and the notifications were lost.
+
 ## [v2.6.5](https://github.com/php-flasher/php-flasher/compare/v2.6.4...v2.6.5) - 2026-12-29
 
 ### Fixed
