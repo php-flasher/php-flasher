@@ -88,7 +88,7 @@ flash()->{{ type }}('{{ message }}');
 These four methods — `success()`, `error()`, `warning()`, and `info()` — are shortcuts for the `flash()` method. They let you specify the `type` and `message` in one method call instead of passing them separately to `flash()`.
 
 ```php
-flash()->flash(string $type, string $message, array $options = [], string $title = null)
+flash()->flash(string $type, string $message, array $options = [], ?string $title = null)
 ```
 
 {% assign id = '#/ usage flash' %}
@@ -108,8 +108,8 @@ flash()->flash('{{ type }}', '{{ message }}');
 |------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `$type`    | Notification type: <span class="text-white bg-green-600 px-2 py-1 rounded">success</span>, <span class="text-white bg-red-600 px-2 py-1 rounded">error</span>, <span class="text-white bg-yellow-600 px-2 py-1 rounded">warning</span>, <span class="text-white bg-blue-600 px-2 py-1 rounded">info</span> |
 | `$message` | The message you want to show to the user. This can include HTML. If you add links, make sure to add the right classes for your framework.                                                                                                                                                                  |
-| `$title`   | The notification title. Can also include HTML.                                                                                                                                                                                                                                                             |
 | `$options` | Custom options for JavaScript libraries (toastr, noty, notyf, etc.).                                                                                                                                                                                                                                       |
+| `$title`   | The notification title. Can also include HTML.                                                                                                                                                                                                                                                             |
 
 --- 
 
@@ -145,7 +145,7 @@ flash()
 To set a single option:
 
 ```php
-flash()->option(string $option, mixed $value);
+flash()->option(string $name, mixed $value);
 ```
 
 {% assign id = '#/ usage option' %}
@@ -247,7 +247,7 @@ For example, in a multi-page form, you might want to keep messages until all pag
 {% include example.html %}
 
 ```php
-flash()->hops(int $hops);
+flash()->hops(int $amount);
 ```
 
 ```php
@@ -256,18 +256,18 @@ flash()
     ->{{ type }}('{{ message }}');
 ```
 
-| param   | description                                           |
-|---------|-------------------------------------------------------|
-| `$hops` | Number of requests the flash message will persist for |
+| param     | description                                           |
+|-----------|-------------------------------------------------------|
+| `$amount` | Number of requests the flash message will persist for |
 
 ---
 
 <p id="method-translate"><a href="#method-translate" class="anchor"><i class="fa-duotone fa-link"></i> translate</a></p>
 
-The `translate()` method sets the `locale` for translating the flash message. If you provide a locale, the message will be translated to that language. If you pass `null`, it uses the default locale.
+The `translate()` method sets the parameters and the `locale` for translating the flash message. If you provide a locale, the message will be translated to that language. If you pass `null`, it uses the default locale.
 
 ```php
-flash()->translate(string $locale = null);
+flash()->translate(array $parameters = [], ?string $locale = null);
 ```
 
 {% assign id = '#/ usage translate' %}
@@ -281,8 +281,8 @@ flash()->translate(string $locale = null);
 {{ id }}
 
 flash()
-    ->translate('ar')
-    ->{{ type }}('Your request was processed successfully.', 'Congratulations!');
+    ->translate([], 'ar')
+    ->{{ type }}('Your request was processed successfully.', [], 'Congratulations!');
 ```
 
 {% assign id = '#/ usage translate with position' %}
@@ -296,16 +296,17 @@ flash()
 {{ id }}
 
 flash()
-    ->translate('ar')
+    ->translate([], 'ar')
     ->option('position', 'top-left')
-    ->{{ type }}('Your request was processed successfully.', 'Congratulations!');
+    ->{{ type }}('Your request was processed successfully.', [], 'Congratulations!');
 ```
 
-| param     | description                                                  |
-|-----------|--------------------------------------------------------------|
-| `$locale` | The locale to use for translation, or `null` for the default |
+| param         | description                                                        |
+|---------------|--------------------------------------------------------------------|
+| `$parameters` | The values of the placeholders of the translation, such as `:name` |
+| `$locale`     | The locale to use for translation, or `null` for the default       |
 
-**Note:** The `translate()` method only sets the locale. It doesn't translate the message by itself.
+**Note:** The `translate()` method only sets the parameters and the locale. It doesn't translate the message by itself.
 
 To translate the message, you need to add the translation keys in your translation files.
 

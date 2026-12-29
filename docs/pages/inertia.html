@@ -813,6 +813,7 @@ class FormController extends Controller
             // Show success notification
             flash()->success(
                 'Thank you for contacting us! We will get back to you soon.',
+                [],
                 'Message Sent'
             );
 
@@ -829,6 +830,7 @@ class FormController extends Controller
             // Handle other exceptions
             flash()->error(
                 'Sorry, we could not process your request. Please try again later.',
+                [],
                 'System Error'
             );
 

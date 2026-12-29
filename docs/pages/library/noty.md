@@ -511,7 +511,7 @@ noty()
 notifications.
 
 ```php
-noty()->timeout(int|bool $timeout)
+noty()->timeout(int|false $timeout)
 ```
 
 {% assign id = '#/ noty timeout' %}
@@ -582,26 +582,27 @@ noty()
 
 <p id="method-animation"><a href="#method-animation" class="anchor"><i class="fa-duotone fa-link"></i> animation</a></p>
 
-If `string`, assumed to be CSS class name. <br />
-If `null`, no animation at all. <br />
-If `function`, runs the function. (v3.0.1+) <br /><br />
-You can use `animate.css` class names or your custom css animations as well.
+`$option` : `open` or `close`, the moment of the animation <br />
+`$effect` : a CSS class name <br /><br />
+You can use `animate.css` class names or your custom css animations as well. <br />
+For no animation at all, use `option('animation', ['open' => null, 'close' => null])`.
 
 ```php
-noty()->animation(string $animation, string $effect)
+noty()->animation(string $option, string $effect)
 ```
 
 {% assign id = '#/ noty animation' %}
 {% assign type = site.data.messages.types | sample %}
 {% assign message = site.data.messages[type] | sample %}
-{% assign options = '{"animation": null}' %}
+{% assign options = '{"animation": {"open": "noty_effects_open", "close": "noty_effects_close"}}' %}
 {% include example.html %}
 
 ```php
 {{ id }}
 
 noty()
-    ->animation(null)
+    ->animation('open', 'noty_effects_open')
+    ->animation('close', 'noty_effects_close')
     ->{{ type }}('{{ message }}');
 ```
 
@@ -640,7 +641,7 @@ noty()
 There are two conditions for now: `docVisible` & `docHidden`. You can use one of them or both.
 
 ```php
-noty()->docTitle(string $option, mixed $docTitle)
+noty()->docTitle(string $option, mixed $value)
 ```
 
 {% assign id = '#/ noty docTitle' %}
@@ -788,7 +789,7 @@ Custom container selector string. Like `.my-custom-container`. <br />
 Layout parameter will be ignored.
 
 ```php
-noty()->container(bool|string $container)
+noty()->container(string|false $container)
 ```
 
 {% assign id = '#/ noty container' %}

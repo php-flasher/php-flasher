@@ -38,7 +38,7 @@ php bin/console flasher:install
 sweetalert()->success('Profile updated successfully!');
 
 // With a title
-sweetalert()->info('Please read the terms before continuing', 'Important');
+sweetalert()->info('Please read the terms before continuing', [], 'Important');
 
 // Error notification
 sweetalert()->error('Unable to process your request.');
@@ -72,7 +72,7 @@ sweetalert()
 sweetalert()
     ->showCancelButton()
     ->confirmButtonColor('#d33')
-    ->warning('Are you sure you want to delete this item?', 'This action cannot be undone');
+    ->warning('Are you sure you want to delete this item?', [], 'This action cannot be undone');
 ```
 
 ## Configuration Options

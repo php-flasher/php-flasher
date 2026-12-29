@@ -734,18 +734,43 @@ class AdminAccessMiddleware
 <pre class="bg-slate-50 rounded-lg p-4 text-sm overflow-x-auto"><code class="language-php">&lt;?php
 
 return [
-    'default' => env('FLASHER_DEFAULT', 'flasher'),
+    // Default notification library: flasher, toastr, noty, notyf or sweetalert
+    'default' => 'flasher',
 
-    'drivers' => [
-        'flasher' => [
-            'root' => env('FLASHER_ROOT', base_path('vendor/flasher')),
-            'translate' => env('FLASHER_TRANSLATE', true),
-            'inject_assets' => env('FLASHER_INJECT_ASSETS', true),
-        ],
+    // Path to the main JavaScript file
+    'main_script' => '/vendor/flasher/flasher.min.js',
+
+    // CSS files that style your notifications
+    'styles' => [
+        '/vendor/flasher/flasher.min.css',
     ],
 
-    'presets' => [
-        // Your custom presets here
+    // Options of every notification
+    'options' => [
+        'timeout' => 5000, // in milliseconds
+        'position' => 'top-right',
+    ],
+
+    // Automatically inject JavaScript and CSS assets into your HTML pages
+    'inject_assets' => true,
+
+    // Translate the messages with Laravel's translator
+    'translate' => true,
+
+    // URL patterns where no asset is injected
+    'excluded_paths' => [],
+
+    // Map Laravel flash message keys to notification types
+    'flash_bag' => [
+        'success' => ['success'],
+        'error' => ['error', 'danger'],
+        'warning' => ['warning', 'alarm'],
+        'info' => ['info', 'notice', 'alert'],
+    ],
+
+    // Maximum number of notifications to show at once
+    'filter' => [
+        'limit' => 5,
     ],
 ];</code></pre>
                     </div>
@@ -758,26 +783,44 @@ return [
 
                 <p class="mb-4">
                     <strong><span class="text-indigo-900">PHP<span class="text-indigo-500">Flasher</span></span></strong>
-                    provides configuration presets for different notification styles.
+                    lets you name a notification once, in the configuration, and show it anywhere.
                 </p>
 
-                <h3 class="text-xl font-semibold text-slate-700 mt-6 mb-3">Available Presets</h3>
+                <h3 class="text-xl font-semibold text-slate-700 mt-6 mb-3">Defining a Preset</h3>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                    <div class="p-4 border border-slate-200 rounded-lg">
-                        <h4 class="font-semibold text-slate-800 mb-2">Default</h4>
-                        <p class="text-sm text-slate-600">Balanced notifications with standard animations and positioning.</p>
-                        <div class="mt-3 p-3 bg-slate-50 rounded">
-                            <code class="text-xs text-slate-700">flasher: default</code>
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-200 mb-6">
+                    <div class="bg-slate-800 px-4 py-3 flex items-center">
+                        <div class="flex space-x-1.5 mr-3">
+                            <div class="w-2.5 h-2.5 rounded-full bg-red-500"></div>
+                            <div class="w-2.5 h-2.5 rounded-full bg-yellow-500"></div>
+                            <div class="w-2.5 h-2.5 rounded-full bg-green-500"></div>
                         </div>
+                        <div class="text-white text-sm">config/flasher.php</div>
                     </div>
+                    <div>
+<pre class="bg-slate-50 rounded-lg p-4 text-sm overflow-x-auto"><code class="language-php">'presets' => [
+    'entity_saved' => [
+        'type' => 'success',
+        'title' => 'Entity saved',
+        'message' => 'Your entity was saved successfully.',
+    ],
+],</code></pre>
+                    </div>
+                </div>
 
-                    <div class="p-4 border border-slate-200 rounded-lg">
-                        <h4 class="font-semibold text-slate-800 mb-2">Minimal</h4>
-                        <p class="text-sm text-slate-600">Clean notifications with minimal styling and effects.</p>
-                        <div class="mt-3 p-3 bg-slate-50 rounded">
-                            <code class="text-xs text-slate-700">flasher: minimal</code>
+                <h3 class="text-xl font-semibold text-slate-700 mt-6 mb-3">Using a Preset</h3>
+
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-200 mb-6">
+                    <div class="bg-slate-800 px-4 py-3 flex items-center">
+                        <div class="flex space-x-1.5 mr-3">
+                            <div class="w-2.5 h-2.5 rounded-full bg-red-500"></div>
+                            <div class="w-2.5 h-2.5 rounded-full bg-yellow-500"></div>
+                            <div class="w-2.5 h-2.5 rounded-full bg-green-500"></div>
                         </div>
+                        <div class="text-white text-sm">ProductController.php</div>
+                    </div>
+                    <div>
+<pre class="bg-slate-50 rounded-lg p-4 text-sm overflow-x-auto"><code class="language-php">flash()->preset('entity_saved');</code></pre>
                     </div>
                 </div>
             </div>
@@ -864,7 +907,9 @@ flash()
     );
 
 // Or directly with PHPFlasher
-flash()->preset('welcome_user', ['name' => $user->first_name]);</code></pre>
+flash()
+    ->translate(['name' => $user->first_name])
+    ->success('welcome_user');</code></pre>
                     </div>
                 </div>
 

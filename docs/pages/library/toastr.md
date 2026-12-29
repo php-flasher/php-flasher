@@ -521,7 +521,7 @@ Set `timeOut` and `extendedTimeOut` to `0` to make it sticky
 Default ⇒ `5000` milliseconds
 
 ```php
-toastr()->timeOut(int $timeOut, bool $extendedTimeOut = null);
+toastr()->timeOut(int $timeOut, ?int $extendedTimeOut = null);
 ```
 
 {% assign id = '#/ toastr timeOut' %}

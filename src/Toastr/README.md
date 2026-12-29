@@ -38,7 +38,7 @@ php bin/console flasher:install
 toastr()->success('Profile updated successfully!');
 
 // With a title
-toastr()->info('You have 3 new messages', 'New Messages');
+toastr()->info('You have 3 new messages', [], 'New Messages');
 
 // Error notification
 toastr()->error('Unable to save changes. Please try again.');

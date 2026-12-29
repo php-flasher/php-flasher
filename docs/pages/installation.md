@@ -156,7 +156,7 @@ These four methods (`success`, `error`, `warning`, `info`) are simply convenienc
 allowing you to specify the `type` and `message` in a single method call rather than having to pass both as separate arguments to the `flash` method.
 
 ```php
-flash()->flash(string $type, string $message, string $title = null, array $options = [])
+flash()->flash(string $type, string $message, array $options = [], ?string $title = null)
 ```
 
 {% assign id = '#/ usage flash' %}
@@ -175,8 +175,8 @@ flash()->flash('{{ type }}', '{{ message }}');
 |------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `$type`    | Notification type : <span class="text-white bg-green-600 px-2 py-1 rounded">success</span>, <span class="text-white bg-red-600 px-2 py-1 rounded">error</span>, <span class="text-white bg-yellow-600 px-2 py-1 rounded">warning</span>, <span class="text-white bg-blue-600 px-2 py-1 rounded">info</span> etc. |
 | `$message` | The body of the message you want to deliver to your user. This may contain HTML. If you add links, be sure to add the appropriate classes for the framework you are using.                                                                                                                                          |
-| `$title`   | The notification title, Can also include HTML                                                                                                                                                                                                                                                                       |
 | `$options` | Custom options for javascript libraries (toastr, noty, notyf etc.)                                                                                                                                                                                                                                                |                                                                                                                                                                                                                                       |
+| `$title`   | The notification title, Can also include HTML                                                                                                                                                                                                                                                                       |
 
 
 --- 
@@ -186,11 +186,11 @@ flash()->flash('{{ type }}', '{{ message }}');
 You can specify **custom options** for the flash messages when using a JavaScript library like `toastr`, `noty`, or `notyf`. <br /><br />
 The `options()` method allows you to set multiple options at once by passing an array of `key-value` pairs,
 while the `option()` method allows you to set a single option by specifying its name and value as separate arguments. <br /><br />
-The optional `$merge` argument for the `options()` method can be used to specify whether the new options should be merged with any existing options,
+The optional `$append` argument for the `options()` method can be used to specify whether the new options should be merged with any existing options,
 or whether they should overwrite them.
 
 ```php
-flash()->options(array $options, bool $merge = true);
+flash()->options(array $options, bool $append = true);
 ```
 
 > Refer to the documentation for your chosen JavaScript library to see which options are available and how they should be formatted.
@@ -215,7 +215,7 @@ flash()
 | param      | description                                                                          |
 |------------|--------------------------------------------------------------------------------------|
 | `$options` | Custom options to be passed to the javascript libraries (toastr, noty, notyf etc.) |
-| `$merge`   | Merge options if you call the options method multiple times                          |
+| `$append`  | Merge options if you call the options method multiple times                          |
 
 ---
 
@@ -224,7 +224,7 @@ flash()
 Set a single option by specifying its name and value as separate arguments.
 
 ```php
-flash()->option(string $option, mixed $value);
+flash()->option(string $name, mixed $value);
 ```
 
 {% assign id = '#/ usage option' %}
@@ -242,10 +242,10 @@ flash()
     ->{{ type }}('{{ message }}');
 ```
 
-| param     | description  |
-|-----------|--------------|
-| `$option` | Option key   |
-| `$value`  | Option value |
+| param    | description  |
+|----------|--------------|
+| `$name`  | Option key   |
+| `$value` | Option value |
 
 ---
 
@@ -331,7 +331,7 @@ As an example, with a multi-page form, you may want to store messages until all 
 {% include example.html %}
 
 ```php
-flash()->hops(int $hops);
+flash()->hops(int $amount);
 ```
 
 ```php
@@ -340,19 +340,19 @@ flash()
     ->{{ type }}('{{ message }}');
 ```
 
-| param   | description                                                   |
-|---------|---------------------------------------------------------------|
-| `$hops` | indicate how many requests the flash message will persist for |
+| param     | description                                                   |
+|-----------|---------------------------------------------------------------|
+| `$amount` | indicate how many requests the flash message will persist for |
 
 ---
 
 <p id="method-translate"><a href="#method-translate" class="anchor"><i class="fa-duotone fa-link"></i> translate</a></p>
 
-This method sets the `locale` to be used for the translation of the flash message. If a non-null value is provided,
+This method sets the parameters and the `locale` to be used for the translation of the flash message. If a non-null locale is provided,
 the flash message will be translated into the specified language. If null is provided, the **default** `locale` will be used.
 
 ```php
-flash()->translate(string $locale = null);
+flash()->translate(array $parameters = [], ?string $locale = null);
 ```
 
 {% assign id = '#/ usage translate' %}
@@ -366,8 +366,8 @@ flash()->translate(string $locale = null);
 {{ id }}
 
 flash()
-    ->translate('ar')
-    ->{{ type }}('Your request was processed successfully.', 'Congratulations!');
+    ->translate([], 'ar')
+    ->{{ type }}('Your request was processed successfully.', [], 'Congratulations!');
 ```
 
 {% assign id = '#/ usage translate with position' %}
@@ -381,16 +381,17 @@ flash()
 {{ id }}
 
 flash()
-    ->translate('ar')
+    ->translate([], 'ar')
     ->option('position', 'top-left')
-    ->{{ type }}('Your request was processed successfully.', 'Congratulations!');
+    ->{{ type }}('Your request was processed successfully.', [], 'Congratulations!');
 ```
 
-| param     | description                                                                  |
-|-----------|------------------------------------------------------------------------------|
-| `$locale` | The locale to be used for the translation, or null to use the default locale |
+| param         | description                                                                  |
+|---------------|------------------------------------------------------------------------------|
+| `$parameters` | The values of the placeholders of the translation, such as `:name`           |
+| `$locale`     | The locale to be used for the translation, or null to use the default locale |
 
-Note that the `translate()` method only sets the locale; it does not perform the translation itself.
+Note that the `translate()` method only sets the parameters and the locale; it does not perform the translation itself.
 
 In order to translate the flash message, you will need to provide the appropriate translation keys in your translation files.
 

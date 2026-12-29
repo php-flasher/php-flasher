@@ -36,7 +36,7 @@ public function save(): RedirectResponse
 }
 
 // With options
-toastr('Success message', [
+toastr('Success message', 'success', [
     'timeOut' => 5000,
     'positionClass' => 'toast-top-right',
 ]);

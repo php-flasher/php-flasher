@@ -256,7 +256,7 @@ sweetalert()->backdrop(bool $backdrop = true);
 Paired with window position, sets the direction the popup should grow in, can be set to `row`, `column`, `fullscreen` or `false`.
 
 ```php
-sweetalert()->grow(bool|string $grow);
+sweetalert()->grow(string|false $grow);
 ```
 
 ---

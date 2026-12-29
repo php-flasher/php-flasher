@@ -757,7 +757,7 @@ class TasksComponent extends Component
             ->option('confirmButtonText', 'Yes, delete it!')
             ->option('denyButtonText', 'Cancel')
             ->option('taskId', $taskId) // Store taskId in the options
-            ->warning('Are you sure you want to delete this task?', 'Confirm Deletion');
+            ->warning('Are you sure you want to delete this task?', [], 'Confirm Deletion');
     }
 
     #[On('sweetalert:confirmed')]
