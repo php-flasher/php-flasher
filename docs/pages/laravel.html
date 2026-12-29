@@ -21,6 +21,8 @@ framework: laravel
                 <span class="text-slate-200">|</span>
                 <a href="#configuration" class="text-sm font-medium text-slate-600 hover:text-indigo-600 whitespace-nowrap transition-colors">Configuration</a>
                 <span class="text-slate-200">|</span>
+                <a href="#placement" class="text-sm font-medium text-slate-600 hover:text-indigo-600 whitespace-nowrap transition-colors">Placement</a>
+                <span class="text-slate-200">|</span>
                 <a href="#presets" class="text-sm font-medium text-slate-600 hover:text-indigo-600 whitespace-nowrap transition-colors">Presets</a>
                 <span class="text-slate-200">|</span>
                 <a href="#translations" class="text-sm font-medium text-slate-600 hover:text-indigo-600 whitespace-nowrap transition-colors">Translations</a>
@@ -745,7 +747,7 @@ return [
         '/vendor/flasher/flasher.min.css',
     ],
 
-    // Options of every notification
+    // Options of the default theme, the ones of a library go in 'plugins' => ['toastr' => ['options' => []]]
     'options' => [
         'timeout' => 5000, // in milliseconds
         'position' => 'top-right',
@@ -753,9 +755,6 @@ return [
 
     // Automatically inject JavaScript and CSS assets into your HTML pages
     'inject_assets' => true,
-
-    // Translate the messages with Laravel's translator
-    'translate' => true,
 
     // URL patterns where no asset is injected
     'excluded_paths' => [],
@@ -775,6 +774,35 @@ return [
 ];</code></pre>
                     </div>
                 </div>
+            </div>
+
+            <!-- Placement and Caching Section -->
+            <div id="placement" class="mt-10 scroll-mt-20">
+                <h2 class="text-2xl font-bold text-slate-800 mb-4">Placement and Caching</h2>
+
+                <p class="mb-4">The notification script is added before <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">&lt;/head></code>. To print it somewhere else, use <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">@flasher_render</code> or <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">&lt;x-flasher /&gt;</code> in your layout:</p>
+
+                <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-200 mb-6">
+                    <div class="bg-slate-800 px-4 py-3 flex items-center">
+                        <div class="flex space-x-1.5 mr-3">
+                            <div class="w-2.5 h-2.5 rounded-full bg-red-500"></div>
+                            <div class="w-2.5 h-2.5 rounded-full bg-yellow-500"></div>
+                            <div class="w-2.5 h-2.5 rounded-full bg-green-500"></div>
+                        </div>
+                        <div class="text-white text-sm">resources/views/layouts/app.blade.php</div>
+                    </div>
+                    <div>
+<pre class="bg-slate-50 rounded-lg p-4 text-sm overflow-x-auto"><code class="language-html">&lt;body>
+    @yield('content')
+
+    @flasher_render
+&lt;/body></code></pre>
+                    </div>
+                </div>
+
+                <p class="mb-4">Keep them in the layout: a Livewire component needs its own element at the root of its view, and its notifications are sent with each update.</p>
+
+                <p class="mb-4">When the response has a Content Security Policy, a nonce is added to it for the notification script. That response is then marked <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">private</code>, because a nonce must not be shared between visitors. To let a shared cache keep such a page, list its URL in <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">excluded_paths</code>.</p>
             </div>
 
             <!-- Presets Section -->
@@ -855,7 +883,7 @@ flash()->success('The resource was created');
 
 // With parameters
 flash()->success(
-    trans('messages.welcome', ['name' => $user->name])
+    trans('messages.welcome', ['name' => e($user->name)]) // a message may contain HTML
 );</code></pre>
                     </div>
                 </div>
@@ -876,17 +904,21 @@ flash()->success(
 <pre class="bg-slate-50 rounded-lg p-4 text-sm overflow-x-auto"><code class="language-php">&lt;?php
 
 return [
-    'success' => 'Success! :resource was created.',
-    'error' => 'Error! Please try again.',
-    'warning' => 'Warning! Please review your data.',
-    'info' => 'Info: :message',
+    // The default titles
+    'success' => 'Success',
+    'error' => 'Error',
+    'warning' => 'Warning',
+    'info' => 'Info',
+
+    // Your messages
+    'welcome_user' => 'Welcome, :name!',
 ];</code></pre>
                     </div>
                 </div>
 
                 <!-- Translation with Parameters -->
                 <h3 class="text-xl font-semibold text-slate-700 mt-6 mb-3">Translation with Parameters</h3>
-                <p class="mb-4">You can use parameters in your translations:</p>
+                <p class="mb-4">You can use parameters in your translations. HTML in a message is shown as HTML, so escape what a visitor has typed with <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">e()</code>:</p>
 
                 <div class="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-200 mb-6">
                     <div class="bg-slate-800 px-4 py-3 flex items-center">
@@ -903,12 +935,12 @@ return [
 
 flash()
     ->success(
-        trans('flasher::messages.welcome_user', ['name' => $user->first_name])
+        trans('flasher::messages.welcome_user', ['name' => e($user->first_name)])
     );
 
 // Or directly with PHPFlasher
 flash()
-    ->translate(['name' => $user->first_name])
+    ->translate(['name' => e($user->first_name)])
     ->success('welcome_user');</code></pre>
                     </div>
                 </div>

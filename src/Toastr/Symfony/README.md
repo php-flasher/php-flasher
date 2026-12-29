@@ -45,7 +45,7 @@ toastr('Success message', 'success', [
 ## Features
 
 - **Symfony Helper**: `toastr()` global function
-- **Service Injection**: `ToastrFactory` autowired in constructors
+- **Service Injection**: `ToastrInterface` autowired in constructors
 - **Twig Integration**: Auto-injects assets in Twig templates
 - **Flash Bag**: Converts Symfony flash messages to Toastr notifications
 
@@ -61,11 +61,12 @@ Add to `config/packages/flasher.yaml`:
 
 ```yaml
 flasher:
-    toastr:
-        options:
-            timeOut: 5000
-            progressBar: true
-            positionClass: toast-top-right
+    plugins:
+        toastr:
+            options:
+                timeOut: 5000
+                progressBar: true
+                positionClass: toast-top-right
 ```
 
 ## Documentation

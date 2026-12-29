@@ -14,7 +14,7 @@ flasher:
     styles:
         - '/vendor/flasher/flasher.min.css'
 
-    # Set global options for all notifications (optional)
+    # Options of the default theme (optional), the ones of a library go in plugins
     # options:
     #     # Time in milliseconds before the notification disappears
     #     timeout: 5000
@@ -23,9 +23,6 @@ flasher:
 
     # Automatically inject JavaScript and CSS assets into your HTML pages
     inject_assets: true
-
-    # Enable message translation using Symfony's translation service
-    translate: true
 
     # URL patterns to exclude from asset injection and flash_bag conversion
     excluded_paths:

@@ -672,7 +672,7 @@ class ThemeEventsComponent extends Component
     // $envelope - Contains the notification where the event happened
 
     // You can use this data for further processing
-    $userId = $envelope->getOption('userId'); // If you had set this option
+    $userId = $envelope['options']['userId'] ?? null; // If you had set this option
 }</code></pre>
                     </div>
                 </div>
@@ -888,7 +888,8 @@ class PublishArticle extends Component
             ->option('showCancelButton', true)
             ->option('confirmButtonText', 'Yes, publish it!')
             ->option('cancelButtonText', 'Not yet')
-            ->question('Are you sure you want to publish this article?');
+            ->question('Are you sure you want to publish this article?')
+            ->push();
     }
 
     #[On('sweetalert:confirmed')]
@@ -908,14 +909,15 @@ class PublishArticle extends Component
             ->option('confirmButtonText', 'Yes, share it!')
             ->option('cancelButtonText', 'No thanks')
             ->option('actionType', 'share') // Custom option to identify action
-            ->question('Do you want to share this article?');
+            ->question('Do you want to share this article?')
+            ->push();
     }
 
     #[On('sweetalert:confirmed')]
     public function handleConfirmation(array $payload)
     {
         $envelope = $payload['envelope'];
-        $actionType = $envelope->getOption('actionType');
+        $actionType = $envelope['options']['actionType'] ?? null;
 
         if ($actionType === 'share') {
             // Show sharing UI

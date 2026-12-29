@@ -30,7 +30,7 @@ return Configuration::from([
         '/vendor/flasher/flasher.min.css',
     ],
 
-    // Global notification options
+    // Options of the default theme, the ones of a library go in 'plugins'
     // 'options' => [
     //     'timeout' => 5000,
     //     'position' => 'top-right',
@@ -38,9 +38,6 @@ return Configuration::from([
 
     // Auto-inject assets into responses
     'inject_assets' => true,
-
-    // Enable automatic message translation
-    'translate' => true,
 
     // URL patterns to exclude from asset injection and flash bag conversion
     'excluded_paths' => [],

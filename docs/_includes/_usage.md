@@ -312,7 +312,7 @@ To translate the message, you need to add the translation keys in your translati
 
 {% if page.framework == 'laravel' %}
 
-For example, to translate the message into Arabic, add these keys to `resources/lang/ar/messages.php`:
+For example, to translate the message into Arabic, add these keys to `lang/ar/messages.php`:
 
 ```php
 return [

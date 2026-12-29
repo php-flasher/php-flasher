@@ -50,7 +50,7 @@ toastr()->warning('Session expires in 5 minutes', [
 ]);
 
 // Sticky notification (won't auto-dismiss)
-toastr()->error('Connection lost', ['timeOut' => 0]);
+toastr()->error('Connection lost', ['timeOut' => 0, 'extendedTimeOut' => 0]);
 
 // Prevent duplicate notifications
 toastr()->success('Saved!', ['preventDuplicates' => true]);
@@ -61,7 +61,7 @@ toastr()->success('Saved!', ['preventDuplicates' => true]);
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `positionClass` | string | `toast-top-right` | Notification position |
-| `timeOut` | int | `10000` | Auto-dismiss delay in ms (0 = sticky) |
+| `timeOut` | int | `10000` | Auto-dismiss delay in ms (sticky when `extendedTimeOut` is `0` too) |
 | `extendedTimeOut` | int | `1000` | Time after hover before dismiss |
 | `progressBar` | bool | `true` | Show countdown progress bar |
 | `closeButton` | bool | `false` | Show close button |

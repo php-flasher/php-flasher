@@ -48,7 +48,7 @@ toastr()->success('Success message', [
 ## Features
 
 - **Laravel Facade**: `toastr()` global helper
-- **Dependency Injection**: `ToastrFactory` type-hinted injection
+- **Dependency Injection**: `ToastrInterface` type-hinted injection
 - **Laravel Integration**: Auto-injects assets in Blade templates
 - **Flash Bag**: Converts Laravel flash messages to Toastr notifications
 

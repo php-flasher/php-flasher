@@ -704,7 +704,7 @@ class AuthController extends Controller
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             $request->session()->regenerate();
 
-            flash()->success('Welcome back, ' . Auth::user()->name . '!');
+            flash()->success('Welcome back, ' . e(Auth::user()->name) . '!');
 
             return Redirect::intended(route('dashboard'));
         }
@@ -1460,10 +1460,10 @@ class NotificationController extends Controller
 
     public function animationExample()
     {
-        // Animation
-        flash()
-            ->option('showAnimation', 'fadeIn')
-            ->option('hideAnimation', 'fadeOut')
+        // Animation, with the Toastr library
+        toastr()
+            ->option('showMethod', 'fadeIn')
+            ->option('hideMethod', 'fadeOut')
             ->success('Custom animations');
 
         return back();
@@ -1476,7 +1476,7 @@ class NotificationController extends Controller
             ->options([
                 'position' => 'top-center',
                 'timeout' => 3000,
-                'closeButton' => false
+                'escapeHtml' => true
             ])
             ->success('Multiple options at once');
 

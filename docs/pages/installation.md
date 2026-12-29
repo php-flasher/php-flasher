@@ -174,7 +174,7 @@ flash()->flash('{{ type }}', '{{ message }}');
 | param      | description                                                                                                                                                                                                                                                                                                         |
 |------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `$type`    | Notification type : <span class="text-white bg-green-600 px-2 py-1 rounded">success</span>, <span class="text-white bg-red-600 px-2 py-1 rounded">error</span>, <span class="text-white bg-yellow-600 px-2 py-1 rounded">warning</span>, <span class="text-white bg-blue-600 px-2 py-1 rounded">info</span> etc. |
-| `$message` | The body of the message you want to deliver to your user. This may contain HTML. If you add links, be sure to add the appropriate classes for the framework you are using.                                                                                                                                          |
+| `$message` | The body of the message you want to deliver to your user. This may contain HTML: escape what a visitor has typed, with `e()` in Laravel or `htmlspecialchars()`. If you add links, be sure to add the appropriate classes for the framework you are using.                                                                                                                                          |
 | `$options` | Custom options for javascript libraries (toastr, noty, notyf etc.)                                                                                                                                                                                                                                                |                                                                                                                                                                                                                                       |
 | `$title`   | The notification title, Can also include HTML                                                                                                                                                                                                                                                                       |
 
@@ -395,13 +395,20 @@ Note that the `translate()` method only sets the parameters and the locale; it d
 
 In order to translate the flash message, you will need to provide the appropriate translation keys in your translation files.
 
-In the above example, to translate the flash message into `Arabic`, If you are using **<i class="fa-brands fa-laravel text-red-900 fa-xl"></i> Laravel** you will need to add the following keys to the `resources/lang/ar/messages.php` file:
+In the above example, to translate the flash message into `Arabic`, If you are using **<i class="fa-brands fa-laravel text-red-900 fa-xl"></i> Laravel** you will need to add the following keys to the `lang/ar/messages.php` file:
 
 ```php
 return [
     'Your request was processed successfully.' => 'تمت العملية بنجاح.',
     'Congratulations!' => 'تهانينا',
 ];
+```
+
+With **<i class="fa-brands fa-symfony text-black fa-xl"></i> Symfony**, add them to `translations/messages.ar.yaml`:
+
+```yaml
+Your request was processed successfully.: 'تمت العملية بنجاح.'
+Congratulations!: 'تهانينا'
 ```
 
 ---
@@ -539,30 +546,24 @@ flash()
 
 <p id="method-delay"><a href="#method-delay" class="anchor"><i class="fa-duotone fa-link"></i> delay</a></p>
 
-The `delay()` method sets a delay (in milliseconds) before the notification is displayed. This is useful for staggered notifications or giving users time to focus on content before showing a message.
+The `delay()` method attaches a delay (in milliseconds) to the notification. It does not postpone the display: the value is there to choose the notifications to render, with the `delay` criteria.
 
 ```php
 flash()->delay(int $delay): static
 ```
 
-{% assign id = '#/ usage delay' %}
-{% assign type = 'info' %}
-{% assign message = 'Check out our new features!' %}
-{% assign options = '{"delay": 2000}' %}
-{% include example.html %}
-
 ```php
-{{ id }}
-
-// Notification appears after 2 seconds
 flash()
-    ->delay(2000) // 2000 milliseconds = 2 seconds
+    ->delay(2000)
     ->info('Check out our new features!');
+
+// Render only the notifications that have a delay of 1 second or more
+flash()->render('html', ['delay' => ['min' => 1000]]);
 ```
 
-| param    | description                                      |
-|----------|--------------------------------------------------|
-| `$delay` | Delay in milliseconds before showing the notification |
+| param    | description           |
+|----------|-----------------------|
+| `$delay` | Delay in milliseconds |
 
 ---
 
@@ -620,7 +621,7 @@ Then use the preset in your code:
 flash()->preset('entity_saved', [':entity' => 'product']);
 
 // Another example
-flash()->preset('welcome', [':name' => $user->name]);
+flash()->preset('welcome', [':name' => htmlspecialchars($user->name)]);
 ```
 
 | param         | description                                                |

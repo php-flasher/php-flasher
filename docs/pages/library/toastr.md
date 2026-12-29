@@ -259,7 +259,7 @@ toastr()->closeHtml(string $closeHtml);
 
 toastr()
     ->closeButton(true)
-    ->closeHtml('⛑')
+    ->closeHtml('<button>⛑</button>')
     ->{{ type }}('{{ message }}');
 ```
 
@@ -267,9 +267,9 @@ toastr()
 
 <p id="method-closeOnHover"><a href="#method-closeOnHover" class="anchor"><i class="fa-duotone fa-link"></i> closeOnHover</a></p>
 
-When set to `true`, the toast will close when the user hovers over it.
+When set to `true`, the toast stays while the pointer is over it, then closes after `extendedTimeOut`. When set to `false`, the pointer changes nothing.
 
-Default ⇒ `false`
+Default ⇒ `true`
 
 ```php
 toastr()->closeOnHover(bool $closeOnHover = true);
@@ -518,7 +518,7 @@ toastr()
 The time in milliseconds to keep the toast visible before it is automatically closed. <br />
 Set `timeOut` and `extendedTimeOut` to `0` to make it sticky
 
-Default ⇒ `5000` milliseconds
+Default ⇒ `10000` milliseconds
 
 ```php
 toastr()->timeOut(int $timeOut, ?int $extendedTimeOut = null);

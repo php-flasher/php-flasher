@@ -191,9 +191,9 @@ Add a customized icon for the popup. Should contain a string with the path or UR
 ```php
 sweetalert()->imageUrl(
     string $imageUrl,
-    int $imageWidth = null,
-    int $imageHeight = null,
-    string $imageAlt = null
+    ?int $imageWidth = null,
+    ?int $imageHeight = null,
+    ?string $imageAlt = null
 );
 ```
 
@@ -246,7 +246,7 @@ Whether or not SweetAlert2 should show a full screen click-to-dismiss backdrop. 
 string which will be assigned to the CSS background property.
 
 ```php
-sweetalert()->backdrop(bool $backdrop = true);
+sweetalert()->backdrop(bool|string $backdrop = true);
 ```
 
 ---
@@ -268,9 +268,9 @@ If set to `false`, a `Confirm` button will not be shown.
 ```php
 sweetalert()->showConfirmButton(
     bool $showConfirmButton = true, 
-    string $confirmButtonText = null, 
-    string $confirmButtonColor = null, 
-    string $confirmButtonAriaLabel = null
+    ?string $confirmButtonText = null, 
+    ?string $confirmButtonColor = null, 
+    ?string $confirmButtonAriaLabel = null
 );
 ```
 
@@ -283,9 +283,9 @@ If set to `true`, a `Deny` button will be shown. It can be useful when you want 
 ```php
 sweetalert()->showDenyButton(
     bool $showDenyButton = true, 
-    string $denyButtonText = null, 
-    string $denyButtonColor = null, 
-    string $denyButtonAriaLabel = null
+    ?string $denyButtonText = null, 
+    ?string $denyButtonColor = null, 
+    ?string $denyButtonAriaLabel = null
 );
 ```
 
@@ -298,9 +298,9 @@ If set to `true`, a `Cancel` button will be shown, which the user can click on t
 ```php
 sweetalert()->showCancelButton(
     bool $showCancelButton = true,
-    string $cancelButtonText = null,
-    string $cancelButtonColor = null,
-    string $cancelButtonAriaLabel = null
+    ?string $cancelButtonText = null,
+    ?string $cancelButtonColor = null,
+    ?string $cancelButtonAriaLabel = null
 );
 ```
 
@@ -313,8 +313,8 @@ Use this to change the text on the `Confirm` button.
 ```php
 sweetalert()->confirmButtonText(
     string $confirmButtonText,
-    string $confirmButtonColor = null,
-    string $confirmButtonAriaLabel = null
+    ?string $confirmButtonColor = null,
+    ?string $confirmButtonAriaLabel = null
 );
 ```
 
@@ -327,8 +327,8 @@ Use this to change the text on the `Deny` button.
 ```php
 sweetalert()->denyButtonText(
     string $denyButtonText,
-    string $denyButtonColor = null,
-    string $denyButtonAriaLabel = null
+    ?string $denyButtonColor = null,
+    ?string $denyButtonAriaLabel = null
 );
 ```
 
@@ -341,8 +341,8 @@ Use this to change the text on the `Cancel` button.
 ```php
 sweetalert()->cancelButtonText(
     string $cancelButtonText,
-    string $cancelButtonColor = null,
-    string $cancelButtonAriaLabel = null
+    ?string $cancelButtonColor = null,
+    ?string $cancelButtonAriaLabel = null
 );
 ```
 
