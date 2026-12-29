@@ -123,6 +123,90 @@ final class TemplateRendererTest extends TestCase
         $this->assertSame(['page' => $page, 'place' => null, 'identifiers' => []], TemplateRenderer::complete($this->request, $page, $nonces));
     }
 
+    /**
+     * @param list<string> $expected
+     */
+    #[DataProvider('textProvider')]
+    public function testOnlyAScriptHoldsNotifications(string $page, array $expected): void
+    {
+        $this->assertSame($expected, TemplateRenderer::getIdentifiers($page));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>}>
+     */
+    public static function textProvider(): iterable
+    {
+        $envelopes = '{"envelopes":[{"metadata":{"id":"11"}}],"rendered":[{"id":"22"}]}';
+
+        yield 'script' => ["<script>options.push($envelopes);</script>", ['11', '22']];
+        yield 'text of a visitor' => ["<p>options.push($envelopes);</p>", []];
+
+        foreach (['{"envelopes":1}', '{"envelopes":"a"}', '{"envelopes":[1,"a",{"metadata":1},{"metadata":{"id":[1]}}]}', '{"rendered":1}', '{"rendered":[{"id":[1]},{"id":2}]}', '{}', '{a}'] as $json) {
+            yield "script of the application that adds $json" => ["<script>options.push($json);</script>", []];
+        }
+    }
+
+    #[DataProvider('changedScriptProvider')]
+    public function testScriptThatShowsANotificationIsPutBackWhenItsTextChanged(string $pattern, string $replacement): void
+    {
+        $script = '<script class="flasher-js" nonce=\'%s\'>options.push({"envelopes":[{"message":"http://a.b/c","metadata":{"id":"d4\/1\u003C"}}]});start();</script>';
+        $this->flasher->allows('render')->andReturnUsing(static fn (string $presenter, array $criteria, array $context): string => \sprintf($script, $context['csp_script_nonce']));
+
+        $page = "<body>{$this->renderer->render($this->request)}</body>";
+        $changed = (string) preg_replace($pattern, $replacement, $page);
+        $this->assertNotSame($page, $changed);
+
+        // Only the text that was printed can have the nonce: nobody knows who wrote the rest
+        $this->assertTrue(TemplateRenderer::needsNonce($this->request, $changed));
+        $this->assertSame('<body>'.\sprintf($script, 'abc').'</body>', TemplateRenderer::complete($this->request, $changed, ['csp_script_nonce' => 'abc', 'csp_style_nonce' => 'def'])['page']);
+
+        // Without a policy, the script runs as it is
+        $this->assertSame(['page' => $changed, 'place' => null, 'identifiers' => ['d4/1<']], TemplateRenderer::complete($this->request, $changed, []));
+
+        // Another script is not replaced, whatever it holds
+        foreach (['<script nonce=\'\'>track({"id":"d4\/1\u003C"})</script>', '<script class="flasher-js" nonce=\'\'>track("d4\/1\u003C")</script>'] as $other) {
+            $this->assertFalse(TemplateRenderer::needsNonce($this->request, $other));
+            $this->assertSame($other, TemplateRenderer::complete($this->request, $other, ['csp_script_nonce' => 'abc', 'csp_style_nonce' => 'def'])['page']);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function changedScriptProvider(): iterable
+    {
+        yield 'address in a message' => ['~http:~', 'https:'];
+        yield 'last semicolon removed' => ['~;(?=</script>)~', ''];
+        yield 'code added' => ['~start\(\);~', '$0evil();'];
+    }
+
+    #[DataProvider('changedTagProvider')]
+    public function testAttributesOfTheApplicationAreKept(string $tag, string $expected): void
+    {
+        $this->flasher->allows('render')->andReturnUsing(static fn (string $presenter, array $criteria, array $context): string => "<script class=\"flasher-js\" nonce='{$context['csp_script_nonce']}'>one('{$context['csp_style_nonce']}')</script>");
+        $this->renderer->render($this->request);
+
+        $this->assertSame("{$expected}one('def')</script>", TemplateRenderer::complete($this->request, "{$tag}one('')</script>", ['csp_script_nonce' => 'abc', 'csp_style_nonce' => 'def'])['page']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function changedTagProvider(): iterable
+    {
+        yield 'as it was' => ['<script class="flasher-js" nonce=\'\'>', '<script class="flasher-js" nonce=\'abc\'>'];
+        yield 'quotes and empty attributes removed' => ['<script  class=flasher-js>', '<script class="flasher-js" nonce=\'abc\'>'];
+        yield 'attribute added' => ['<script data-cfasync="false" class="flasher-js" nonce=\'\'>', '<script nonce=\'abc\' data-cfasync="false" class="flasher-js">'];
+        yield 'end of a tag in a value' => ['<script data-a="a>b" class="flasher-js" nonce="">', '<script nonce=\'abc\' data-a="a>b" class="flasher-js">'];
+        // The browser reads the first of two attributes that have the same name
+        yield 'other type' => ['<script class=flasher-js type=text/plain nonce>', '<script nonce=\'abc\' class=flasher-js type=text/plain nonce>'];
+        yield 'nothing left' => ['<script>', '<script nonce=\'abc\'>'];
+        // The browser runs the file and not the content
+        yield 'file of somebody else' => ['<script/src=//evil.example/a.js class="flasher-js" nonce=\'\'>', '<script class="flasher-js" nonce=\'abc\'>'];
+        yield 'file of somebody else, in a drawing' => ['<script HREF="//evil.example/a.js" class="flasher-js" nonce=\'\'>', '<script class="flasher-js" nonce=\'abc\'>'];
+    }
+
     public function testNonceOfTheTemplateIsKept(): void
     {
         $this->flasher->allows('render')->andReturnUsing(static fn (string $presenter, array $criteria, array $context): string => "<script nonce='{$context['csp_script_nonce']}'></script>");
@@ -146,9 +230,9 @@ final class TemplateRendererTest extends TestCase
 
     public function testWhatThePageHoldsIsNotAskedAgain(): void
     {
-        $this->flasher->expects('render')->with('html', ['limit' => 1], \Mockery::any())->andReturn("options.push({\"envelopes\":[{\"options\":{\"id\":\"55\"},\"metadata\":{\"id\":\"11\"}}],\"context\":{\"id\":\"44\"}});\n");
-        $this->flasher->expects('render')->with('html', ['except' => ['33', '11']], \Mockery::any())->andReturn("options.push({\"envelopes\":[],\"rendered\":[{\"id\":\"22\"}]});\n");
-        $this->flasher->expects('render')->with('html', ['except' => ['11', '22']], \Mockery::any())->andReturn("options.push({\"envelopes\":[]});\n");
+        $this->flasher->expects('render')->with('html', ['limit' => 1], \Mockery::any())->andReturn("<script>options.push({\"envelopes\":[{\"options\":{\"id\":\"55\"},\"metadata\":{\"id\":\"11\"}}],\"context\":{\"id\":\"44\"}});\n</script>");
+        $this->flasher->expects('render')->with('html', ['except' => ['33', '11']], \Mockery::any())->andReturn("<script>options.push({\"envelopes\":[],\"rendered\":[{\"id\":\"22\"}]});\n</script>");
+        $this->flasher->expects('render')->with('html', ['except' => ['11', '22']], \Mockery::any())->andReturn("<script>options.push({\"envelopes\":[]});\n</script>");
 
         $this->renderer->render($this->request, ['limit' => 1]);
         $this->renderer->render($this->request, ['except' => '33']);
@@ -159,7 +243,7 @@ final class TemplateRendererTest extends TestCase
 
     public function testContextIsNoNotification(): void
     {
-        $this->flasher->allows('render')->andReturn("options.push({\"envelopes\":[],\"context\":{\"livewire\":{\"id\":\"abc\"}}});\n");
+        $this->flasher->allows('render')->andReturn("<script>options.push({\"envelopes\":[],\"context\":{\"livewire\":{\"id\":\"abc\"}}});\n</script>");
         $this->renderer->render($this->request, [], ['livewire' => ['id' => 'abc']]);
 
         $this->assertFalse(TemplateRenderer::hasPrintedNotification($this->request));

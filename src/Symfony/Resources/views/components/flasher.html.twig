@@ -1,5 +1,4 @@
 {% set notifications = flasher_render(this.criteria, this.presenter, this.context) %}
 <div {{ attributes }}>
-    {% if notifications is iterable %}{{ notifications|json_encode }}{% else %}{{ notifications|raw }}{% endif %}
-
+    {{ notifications is iterable ? notifications|json_encode : notifications|raw }}
 </div>

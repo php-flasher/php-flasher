@@ -15,6 +15,9 @@ use Flasher\Prime\Response\Presenter\HtmlPresenter;
  * The page is then the same for all the visitors who have no notification: it can be cached, or compared by its hash.
  *
  * @internal
+ *
+ * @phpstan-type Element array{tag: string, content: string, identifiers: list<string>}
+ * @phpstan-type Printed array{marks: array{csp_script_nonce: string, csp_style_nonce: string}, elements: array<array-key, Element>, identifiers: list<string>}
  */
 final readonly class TemplateRenderer
 {
@@ -47,8 +50,9 @@ final readonly class TemplateRenderer
 
         $html = self::toText($this->flasher->render('html', $criteria, $context));
 
-        foreach (self::getElements($html) as [$element]) {
-            $printed['elements'][self::getKey(str_replace($printed['marks'], '', $element))] = $element;
+        foreach (self::getElements($html) as [$tag, $content]) {
+            $key = self::getKey(...str_replace($printed['marks'], '', [$tag, $content]));
+            $printed['elements'][$key] = ['tag' => $tag, 'content' => $content, 'identifiers' => self::getIdentifiers($tag.$content)];
         }
 
         $printed['identifiers'] = [...$printed['identifiers'], ...self::getIdentifiers($html)];
@@ -60,16 +64,16 @@ final readonly class TemplateRenderer
     /**
      * Whether the page holds a script that a template printed and that has no nonce.
      */
-    public static function needsNonce(RequestInterface $request, string $content): bool
+    public static function needsNonce(RequestInterface $request, string $page): bool
     {
         if (null === $printed = self::getPrinted($request)) {
             return false;
         }
 
-        foreach (self::getElements($content) as [$element]) {
-            $original = $printed['elements'][self::getKey($element)] ?? '';
+        foreach (self::getElements($page) as [$tag, $content]) {
+            $original = $printed['elements'][self::getKey($tag, $content)] ?? self::findChanged($printed['elements'], $tag, $content);
 
-            if ($original !== str_replace($printed['marks'], '', $original)) {
+            if (null !== $original && $original['tag'].$original['content'] !== str_replace($printed['marks'], '', $original['tag'].$original['content'])) {
                 return true;
             }
         }
@@ -96,61 +100,66 @@ final readonly class TemplateRenderer
      *
      * @return array{page: string, place: ?int, identifiers: list<string>} the page, the place of the next notifications, and the ones these scripts show
      */
-    public static function complete(RequestInterface $request, string $content, array $nonces): array
+    public static function complete(RequestInterface $request, string $page, array $nonces): array
     {
         if (null === $printed = self::getPrinted($request)) {
-            return ['page' => $content, 'place' => null, 'identifiers' => []];
+            return ['page' => $page, 'place' => null, 'identifiers' => []];
         }
 
-        $page = '';
+        $completed = '';
         $place = null;
         $identifiers = [];
         $end = 0;
 
-        foreach (self::getElements($content) as [$element, $position]) {
-            if (null === $original = $printed['elements'][self::getKey($element)] ?? null) {
+        foreach (self::getElements($page) as [$tag, $content, $position]) {
+            $original = $printed['elements'][self::getKey($tag, $content)] ?? null;
+            // Without a policy the script runs as it is, but the notifications that come next need their place
+            $isKept = [] === $nonces && (null === $original || str_contains($content, HtmlPresenter::FLASHER_REPLACE_ME));
+            $original ??= self::findChanged($printed['elements'], $tag, $content);
+
+            if (null === $original) {
                 continue;
             }
 
-            $page .= substr($content, $end, $position - $end);
-            $end = $position + \strlen($element);
-
-            if ([] !== $nonces || !str_contains($element, HtmlPresenter::FLASHER_REPLACE_ME)) {
-                $element = str_replace($printed['marks'], [$nonces['csp_script_nonce'] ?? '', $nonces['csp_style_nonce'] ?? ''], $original);
-            }
+            $completed .= substr($page, $end, $position - $end);
+            $end = $position + \strlen($tag.$content);
+            $element = $isKept ? $tag.$content : self::restore($tag, $original, $printed['marks'], $nonces);
 
             if (false !== $mark = strrpos($element, HtmlPresenter::FLASHER_REPLACE_ME)) {
-                $place = \strlen($page) + $mark;
+                $place = \strlen($completed) + $mark;
             }
 
-            $page .= $element;
-            $identifiers = [...$identifiers, ...self::getIdentifiers($original)];
+            $completed .= $element;
+            $identifiers = [...$identifiers, ...$original['identifiers']];
         }
 
-        return ['page' => $page.substr($content, $end), 'place' => $place, 'identifiers' => $identifiers];
+        return ['page' => $completed.substr($page, $end), 'place' => $place, 'identifiers' => $identifiers];
     }
 
     /**
-     * The identifiers of the notifications that a text of the HTML presenter holds.
+     * The identifiers of the notifications that the scripts of a page show.
+     *
+     * The page may hold the text of a visitor, or a script of the application that looks like this one.
      *
      * @return list<string>
      */
-    public static function getIdentifiers(string $html): array
+    public static function getIdentifiers(string $page): array
     {
-        preg_match_all('/options\.push\((\{.*})\);/', $html, $matches);
-
         $identifiers = [];
-        foreach ($matches[1] as $json) {
-            /** @var array{envelopes?: list<array{metadata?: array{id?: string}}>, rendered?: list<array{id?: string}>}|null $options */
-            $options = json_decode($json, true);
-            $identifiers = [
-                ...$identifiers,
-                ...array_column(array_column($options['envelopes'] ?? [], 'metadata'), 'id'),
-                ...array_column($options['rendered'] ?? [], 'id'),
-            ];
+
+        foreach (TagReader::read($page) as [$name, $script]) {
+            if ('script' !== $name || !preg_match_all('/options\.push\((\{.*})\);/', $script, $matches)) {
+                continue;
+            }
+
+            foreach ($matches[1] as $json) {
+                $options = (array) json_decode($json, true);
+                $rows = [...array_column((array) ($options['envelopes'] ?? []), 'metadata'), ...array_values((array) ($options['rendered'] ?? []))];
+                array_push($identifiers, ...array_column($rows, 'id'));
+            }
         }
 
-        return $identifiers;
+        return array_values(array_filter($identifiers, is_string(...)));
     }
 
     /**
@@ -164,15 +173,15 @@ final readonly class TemplateRenderer
     /**
      * What can have a nonce.
      *
-     * @return list<array{string, int}>
+     * @return list<array{string, string, int}> the tag, the content with its end tag, and the position
      */
-    private static function getElements(string $html): array
+    private static function getElements(string $page): array
     {
         $elements = [];
 
-        foreach (TagReader::read($html) as [$name, $element, $position]) {
+        foreach (TagReader::read($page) as [$name, $element, $position, $length]) {
             if (\in_array($name, ['link', 'script', 'style'], true)) {
-                $elements[] = [$element, $position];
+                $elements[] = [substr($element, 0, $length), substr($element, $length), $position];
             }
         }
 
@@ -182,19 +191,79 @@ final readonly class TemplateRenderer
     /**
      * What is left of an element when a page is made smaller: its content, or its tag when it has none.
      */
-    private static function getKey(string $element): string
+    private static function getKey(string $tag, string $content): string
     {
-        $content = (string) preg_replace('~^<[^>]*+>|</\w++\s*+>$~', '', $element);
+        $text = (string) preg_replace('~</\w++\s*+>$~', '', $content);
 
-        return str_replace([' ', "\t", "\r", "\n", str_replace(' ', '', HtmlPresenter::FLASHER_REPLACE_ME)], '', '' === trim($content) ? $element : $content);
+        return str_replace([' ', "\t", "\r", "\n", str_replace(' ', '', HtmlPresenter::FLASHER_REPLACE_ME)], '', '' === trim($text) ? $tag.$content : $text);
     }
 
     /**
-     * @return array{marks: array{csp_script_nonce: string, csp_style_nonce: string}, elements: array<array-key, string>, identifiers: list<string>}|null
+     * A script that changed more than that is known by the notifications it shows: they would be lost without the nonce.
+     *
+     * @param array<array-key, Element> $elements
+     *
+     * @return Element|null
+     */
+    private static function findChanged(array $elements, string $tag, string $content): ?array
+    {
+        if (!str_contains($tag, 'flasher-js')) {
+            return null;
+        }
+
+        foreach ($elements as $element) {
+            // The text of the HTML presenter
+            $missing = array_filter($element['identifiers'], static fn (string $identifier): bool => !str_contains($content, '"id":'.json_encode($identifier, \JSON_HEX_TAG)));
+
+            if ([] !== $element['identifiers'] && [] === $missing) {
+                return $element;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The content is the one that was printed: nobody knows who wrote the rest, and it would run with the nonce. The
+     * attributes that the application added to the tag are kept.
+     *
+     * @param Element                                                      $original
+     * @param array{csp_script_nonce: string, csp_style_nonce: string}     $marks
+     * @param array{csp_script_nonce?: ?string, csp_style_nonce?: ?string} $nonces
+     */
+    private static function restore(string $tag, array $original, array $marks, array $nonces): string
+    {
+        $isSame = self::getTagKey($tag) === self::getTagKey(str_replace($marks, '', $original['tag']));
+
+        if ($isSame || 1 === preg_match('/src|href/i', $tag)) {
+            // The browser runs the file of a script that has one, and not its content
+            $tag = $original['tag'];
+        }
+
+        foreach ($marks as $mark) {
+            if (str_contains($original['tag'], $mark) && !str_contains($tag, $mark)) {
+                // The browser reads the first of two attributes that have the same name
+                $tag = (string) preg_replace('~^<\w++~', "$0 nonce='$mark'", str_replace([" nonce=''", ' nonce=""'], '', $tag));
+            }
+        }
+
+        return str_replace($marks, [$nonces['csp_script_nonce'] ?? '', $nonces['csp_style_nonce'] ?? ''], $tag.$original['content']);
+    }
+
+    /**
+     * What is left of a tag when a page is made smaller.
+     */
+    private static function getTagKey(string $tag): string
+    {
+        return str_replace(['"', "'", ' ', "\t", "\r", "\n", 'nonce='], '', $tag);
+    }
+
+    /**
+     * @return Printed|null
      */
     private static function getPrinted(RequestInterface $request): ?array
     {
-        /** @var array{marks: array{csp_script_nonce: string, csp_style_nonce: string}, elements: array<array-key, string>, identifiers: list<string>}|null $printed */
+        /** @var Printed|null $printed */
         $printed = $request instanceof RequestAttributesInterface ? $request->getAttribute(self::ATTRIBUTE) : null;
 
         return $printed;

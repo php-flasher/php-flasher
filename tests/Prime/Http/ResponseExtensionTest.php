@@ -66,7 +66,8 @@ final class ResponseExtensionTest extends TestCase
         $this->assertInstanceOf(ResponseInterface::class, $modifiedResponse);
     }
 
-    public function testRenderNotRenderableDueToAjaxRequest(): void
+    #[DataProvider('noPageProvider')]
+    public function testNothingIsAddedToWhatIsNoPage(bool $isXmlHttpRequest, bool $isHtmlRequestFormat, bool $isHtml): void
     {
         $flasher = \Mockery::mock(FlasherInterface::class);
         $cspHandler = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class);
@@ -74,9 +75,16 @@ final class ResponseExtensionTest extends TestCase
         $response = \Mockery::mock(ResponseInterface::class);
 
         $request->allows([
-            'isXmlHttpRequest' => true,
-            'isHtmlRequestFormat' => false,
+            'isXmlHttpRequest' => $isXmlHttpRequest,
+            'isHtmlRequestFormat' => $isHtmlRequestFormat,
             'hasHeader' => false,
+        ]);
+        $response->allows([
+            'isSuccessful' => true,
+            'isHtml' => $isHtml,
+            'isRedirection' => false,
+            'isAttachment' => false,
+            'isJson' => false,
         ]);
 
         $response->allows('getContent')->never();
@@ -86,6 +94,16 @@ final class ResponseExtensionTest extends TestCase
         $unmodifiedResponse = $responseExtension->render($request, $response);
 
         $this->assertSame($response, $unmodifiedResponse);
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool, bool}>
+     */
+    public static function noPageProvider(): iterable
+    {
+        yield 'part of a page' => [true, true, true];
+        yield 'request for another format' => [false, false, true];
+        yield 'response in another format' => [false, true, false];
     }
 
     public function testRenderWithoutPlaceholder(): void
@@ -828,6 +846,7 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'hasHeader' => false,
             'removeHeader' => null,
             'getContent' => $page,
         ]);
@@ -844,12 +863,13 @@ final class ResponseExtensionTest extends TestCase
      */
     public static function printedProvider(): iterable
     {
-        $end = HtmlPresenter::FLASHER_REPLACE_ME.'</body>';
+        $end = HtmlPresenter::FLASHER_REPLACE_ME.'</script></body>';
 
-        yield 'nothing printed' => ['options.push({"envelopes":[]});'.$end, []];
-        yield 'two printed' => ['options.push({"envelopes":[{"message":"a","metadata":{"id":"11"}},{"message":"b","metadata":{"id":"22"}}]});'.$end, ['except' => ['11', '22']]];
-        yield 'escaped identifier' => ['options.push({"envelopes":[{"metadata":{"id":"a\/b\"c\u003C"}}]});'.$end, ['except' => ['a/b"c<']]];
-        yield 'identifier in the text of a message' => ['options.push({"envelopes":[{"message":"\"id\":\"11\""}]});'.$end, []];
+        yield 'nothing printed' => ['<script>options.push({"envelopes":[]});'.$end, []];
+        yield 'two printed' => ['<script>options.push({"envelopes":[{"message":"a","metadata":{"id":"11"}},{"message":"b","metadata":{"id":"22"}}]});'.$end, ['except' => ['11', '22']]];
+        yield 'escaped identifier' => ['<script>options.push({"envelopes":[{"metadata":{"id":"a\/b\"c\u003C"}}]});'.$end, ['except' => ['a/b"c<']]];
+        yield 'identifier in the text of a message' => ['<script>options.push({"envelopes":[{"message":"\"id\":\"11\""}]});'.$end, []];
+        yield 'text of a visitor' => ['<p>options.push({"envelopes":[{"metadata":{"id":"11"}}]});</p></body>', []];
         yield 'identifier of another script' => ['<script>var user = {"id":"11"}</script></body>', []];
     }
 
@@ -1013,12 +1033,7 @@ final class ResponseExtensionTest extends TestCase
             'getContent' => $contentBefore,
         ]);
 
-        $response->expects('setContent')->once()->with(\Mockery::on(function ($content) {
-            // Should wrap with options.push()
-            $this->assertStringContainsString('options.push(', $content);
-
-            return true;
-        }));
+        $response->expects('setContent')->once()->with("content <script>options.push({\"envelopes\":[]});\n".HtmlPresenter::FLASHER_REPLACE_ME.'</script> more content');
 
         $responseExtension = new ResponseExtension($flasher, $cspHandler);
         $responseExtension->render($request, $response);

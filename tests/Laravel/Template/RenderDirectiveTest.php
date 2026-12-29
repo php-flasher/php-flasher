@@ -109,10 +109,10 @@ final class RenderDirectiveTest extends TestCase
     }
 
     #[DataProvider('changedPageProvider')]
-    public function testPageThatChangesAfterItsTemplateShowsTheMessageOnce(string $pattern): void
+    public function testPageThatChangesAfterItsTemplateShowsTheMessageOnce(string $pattern, string $replacement): void
     {
-        $this->app->instance('change', new class($pattern) {
-            public function __construct(private readonly string $pattern)
+        $this->app->instance('change', new class($pattern, $replacement) {
+            public function __construct(private readonly string $pattern, private readonly string $replacement)
             {
             }
 
@@ -120,25 +120,25 @@ final class RenderDirectiveTest extends TestCase
             {
                 $response = $next($request);
 
-                return $response->setContent((string) preg_replace($this->pattern, ' ', (string) $response->getContent()));
+                return $response->setContent((string) preg_replace($this->pattern, $this->replacement, (string) $response->getContent()));
             }
         });
 
         $page = $this->visit('@flasher_render', fn () => $this->flasher()->hops(2)->success('Saved'), self::POLICY, middleware: ['web', 'change']);
 
-        $html = (string) $page->getContent();
-        $this->assertSame(['Saved'], $this->messages($html));
-        $this->assertSame(1, preg_match("/'nonce-([^']+)'/", (string) $page->headers->get('Content-Security-Policy'), $policy));
-        $this->assertStringContainsString("class=\"flasher-js\" nonce='{$policy[1]}'", $html);
+        $this->assertSame(['Saved'], $this->messages((string) $page->getContent()));
+        $this->assertScriptOfTheMessageHasTheNonce($page);
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, string}>
      */
     public static function changedPageProvider(): iterable
     {
-        yield 'spaces collapsed' => ['~\s+~'];
-        yield 'spaces and comments removed' => ['~/\*.*?\*/|\s+~'];
+        yield 'spaces collapsed' => ['~\s+~', ' '];
+        yield 'spaces and comments removed' => ['~/\*.*?\*/|\s+~', ' '];
+        yield 'last semicolons removed' => ['~;(?=\s*\})~', ''];
+        yield 'files on another host' => ['~\\\\?/vendor\\\\?/~', 'https://cdn.example.com$0'];
     }
 
     /**
@@ -170,6 +170,48 @@ final class RenderDirectiveTest extends TestCase
         yield 'after the script of the template' => ["@flasher_render $late %s", $field, ['No result', 'Late']];
     }
 
+    #[DataProvider('scriptOfAVisitorProvider')]
+    public function testTextOfAVisitorThatLooksLikeOurScriptIsOnlyAText(string $text): void
+    {
+        // An editor keeps the quotes of a text as they are
+        $response = $this->visit("<p>$text</p>", fn () => $this->flasher()->success('Saved'));
+
+        $this->assertStringContainsString("<p>$text</p>", (string) $response->getContent());
+        $this->assertSame(1, substr_count((string) $response->getContent(), '"message":"Saved"'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function scriptOfAVisitorProvider(): iterable
+    {
+        foreach (['{"envelopes":1}', '{"rendered":"a"}', '{"rendered":[{"id":[1]},{"id":[2]}]}'] as $json) {
+            yield $json => ["options.push($json);"];
+        }
+    }
+
+    #[DataProvider('attributeProvider')]
+    public function testTagsWrittenInAnAttributeAreNoTags(string $template, string $attribute): void
+    {
+        $response = $this->visit("<button title=\"$attribute\">Help</button> $template <p title=\"$attribute\"></p>", fn () => $this->flasher()->success('Saved'), self::POLICY);
+
+        $html = (string) $response->getContent();
+        $this->assertSame(['Saved'], $this->messages($html));
+        $this->assertSame(2, substr_count($html, " title=\"$attribute\">"));
+        $this->assertScriptOfTheMessageHasTheNonce($response);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function attributeProvider(): iterable
+    {
+        foreach (['Where does </head> go?', '<script>print()', 'a <title>', '<!-- a'] as $attribute) {
+            yield "$attribute, added to the page" => ['', $attribute];
+            yield "$attribute, printed by the template" => ['@flasher_render', $attribute];
+        }
+    }
+
     #[DataProvider('templateProvider')]
     public function testPageKeptByTheApplicationShowsTheMessageOfTheVisitor(string $template): void
     {
@@ -184,10 +226,8 @@ final class RenderDirectiveTest extends TestCase
 
         $response = $this->get('/kept')->assertOk();
 
-        $html = (string) $response->getContent();
-        $this->assertSame(['Saved'], $this->messages($html));
-        $this->assertSame(1, preg_match("/'nonce-([^']+)'/", (string) $response->headers->get('Content-Security-Policy'), $policy));
-        $this->assertMatchesRegularExpression("~<script\b[^>]* nonce='$policy[1]'[^>]*>(?:(?!</script>).)*\"message\":\"Saved\"~s", $html);
+        $this->assertSame(['Saved'], $this->messages((string) $response->getContent()));
+        $this->assertScriptOfTheMessageHasTheNonce($response);
     }
 
     #[DataProvider('pageProvider')]
@@ -273,27 +313,33 @@ final class RenderDirectiveTest extends TestCase
     }
 
     #[DataProvider('givenNonceProvider')]
-    public function testPartOfAPageHasTheNonceOfThisPage(string $nonce, string $expected): void
+    public function testPartOfAPageHasTheNonceOfThisPage(string $nonce, bool $isNonce): void
     {
-        $response = $this->withHeaders([
-            'X-Requested-With' => 'XMLHttpRequest',
-            'X-PHPFlasher-Script-Nonce' => $nonce,
-            'X-PHPFlasher-Style-Nonce' => $nonce,
-        ])->visit('@flasher_render', fn () => $this->flasher()->success('Saved'), ['Cache-Control' => 'public, max-age=60']);
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'X-PHPFlasher-Script-Nonce' => $nonce, 'X-PHPFlasher-Style-Nonce' => 'abc123']);
+        $headers = ['Cache-Control' => 'public, max-age=60'];
+        $script = $isNonce ? $nonce : '';
 
+        $response = $this->visit('@flasher_render', fn () => $this->flasher()->success('Saved'), $headers);
         $html = (string) $response->getContent();
         $this->assertSame(['Saved'], $this->messages($html));
-        $this->assertStringContainsString("class=\"flasher-js\" nonce='$expected'", $html);
-        $this->assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
+        $this->assertMatchesRegularExpression("~<script\b[^>]* nonce='$script'~", $html);
+        $this->assertStringContainsString("\"csp_script_nonce\":\"$script\"", $html);
+        $this->assertStringContainsString('"csp_style_nonce":"'.($isNonce ? 'abc123' : '').'"', $html);
+        $this->assertSame('no-cache, private', $response->headers->get('Cache-Control'));
+
+        // Without a notification, the nonce is still the one of a visitor
+        $response = $this->visit('@flasher_render', headers: $headers, path: '/empty');
+        $this->assertSame([], $this->messages((string) $response->getContent()));
+        $this->assertSame($isNonce ? 'max-age=60, private' : 'max-age=60, public', $response->headers->get('Cache-Control'));
     }
 
     /**
-     * @return iterable<string, array{string, string}>
+     * @return iterable<string, array{string, bool}>
      */
     public static function givenNonceProvider(): iterable
     {
-        yield 'a nonce' => ['abcdef', 'abcdef'];
-        yield 'no nonce' => ['<!--<script>', ''];
+        yield 'a nonce' => ['abcdef', true];
+        yield 'no nonce' => ['<!--<script>', false];
     }
 
     public function testPartOfAPageThatPrintsNothingStaysAsItIs(): void
@@ -352,6 +398,38 @@ final class RenderDirectiveTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $config
+     */
+    #[DataProvider('unknownScriptProvider')]
+    public function testPageThatShowsAMessageIsKeptByNoCacheWhoeverPrintedIt(string $template, array $config): void
+    {
+        config()->set($config);
+        Route::get('/inner', fn () => 'inner');
+
+        $response = $this->visit($template, fn () => $this->flasher()->success('Order 123 of Alice'), ['Cache-Control' => 'public, max-age=60']);
+
+        $this->assertStringContainsString('Order 123 of Alice', (string) $response->getContent());
+        $this->assertSame('no-cache, private', $response->headers->get('Cache-Control'));
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function unknownScriptProvider(): iterable
+    {
+        $templates = [
+            'the application' => "{!! app('flasher')->render('html') !!}",
+            // The application then holds the request of this route
+            'the directive after another route' => "@php(app()->handle(Illuminate\Http\Request::create('/inner'))) @flasher_render",
+        ];
+
+        foreach ($templates as $name => $template) {
+            yield $name => [$template, []];
+            yield "$name, on an excluded path" => [$template, ['flasher.excluded_paths' => ['#/page$#']]];
+        }
+    }
+
+    /**
      * @return iterable<string, array{string}>
      */
     public static function pageProvider(): iterable
@@ -404,13 +482,17 @@ final class RenderDirectiveTest extends TestCase
     }
 
     #[DefineEnvironment('useAView')]
-    #[DataProvider('themeProvider')]
-    public function testMessageOfAThemeAddedAfterTheTemplateIsShown(string $theme): void
+    public function testMessagesAddedAfterTheTemplateAreShown(): void
     {
-        $html = (string) $this->visit("@flasher_render @php(app('flasher')->use('$theme')->success('Late'))")->getContent();
+        $html = (string) $this->visit("@flasher_render @php(app('flasher')->use('theme.mine')->success('Late') and app('flasher')->success('<!--<script>'))")->getContent();
 
+        $this->assertMatchesRegularExpression('~<body>\s*<div class="notification">Late</div>\s*<script\b[^>]*class="flasher-js"~', $html);
         $this->assertSame(1, substr_count($html, 'Late'));
         $this->assertSame(1, substr_count($html, 'class="flasher-js"'));
+
+        // The browser would take the rest of the page for a comment
+        $this->assertSame(['<!--<script>'], $this->messages($html));
+        $this->assertStringNotContainsString('<!--', $html);
     }
 
     /**
@@ -479,6 +561,18 @@ final class RenderDirectiveTest extends TestCase
         });
 
         return $this->get($path)->assertStatus($status);
+    }
+
+    /**
+     * @param TestResponse<\Symfony\Component\HttpFoundation\Response> $response
+     */
+    private function assertScriptOfTheMessageHasTheNonce(TestResponse $response): void
+    {
+        $html = (string) $response->getContent();
+
+        $this->assertSame(1, preg_match("/'nonce-([^']+)'/", (string) $response->headers->get('Content-Security-Policy'), $policy));
+        $this->assertSame(1, preg_match_all("~<script\b[^>]* nonce='$policy[1]'~", $html));
+        $this->assertMatchesRegularExpression("~<script\b[^>]* nonce='$policy[1]'[^>]*>(?:(?!</script>).)*\"message\":\"Saved\"~s", $html);
     }
 
     private function flasher(): FlasherInterface

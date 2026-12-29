@@ -16,7 +16,22 @@ final class TagReaderTest extends TestCase
     #[DataProvider('pageProvider')]
     public function testTagsOfThePageAreRead(string $page, array $expected): void
     {
-        $this->assertSame($expected, iterator_to_array(TagReader::read($page), false));
+        $tags = [];
+        foreach (TagReader::read($page) as [$name, $text, $position]) {
+            $tags[] = [$name, $text, $position];
+        }
+
+        $this->assertSame($expected, $tags);
+    }
+
+    public function testFirstTagOfAScriptIsKnown(): void
+    {
+        $lengths = [];
+        foreach (TagReader::read('<script data-a="a>b" >if (a>b) {}</script><link href="a.css"></head>') as [, , , $length]) {
+            $lengths[] = $length;
+        }
+
+        $this->assertSame([22, 19, 7], $lengths);
     }
 
     /**
@@ -45,6 +60,14 @@ final class TagReaderTest extends TestCase
         yield 'comment that has no end' => ['</head><!-- </body>', [['/head', '</head>', 0]]];
         yield 'tag that has no end' => ['</head><script src="</body>', [['/head', '</head>', 0]]];
         yield 'link that has no end' => ['</head><link href="a.css"', [['/head', '</head>', 0]]];
+        yield 'end of the head in a value' => ['<meta content="</head>"><a title=\'</body>\' b = "</head>"></a></head>', [['/head', '</head>', 61]]];
+        yield 'script, comment and title in values' => ['<b a="<script>" b="<!--" c=\'<title>\'></b></head>', [['/head', '</head>', 41]]];
+        yield 'end of a tag in a value' => ['<script data-a="a>b">c</script></head>', [['script', '<script data-a="a>b">c</script>', 0], ['/head', '</head>', 31]]];
+        yield 'quotes that open no value' => ['<p title=it\'s "></head><p ="></head>', [['/head', '</head>', 16], ['/head', '</head>', 29]]];
+        yield 'quote in a text' => ['<p>it\'s "</p></head>', [['/head', '</head>', 13]]];
+        yield 'value that has no end' => ['</head><p title="</body>', [['/head', '</head>', 0]]];
+        yield 'link whose value has no end' => ['</head><link href="a.css>', [['/head', '</head>', 0]]];
+        yield 'declarations' => ['<!doctype html><?xml a="<script>" ?><! <script> ></ <script> ></head>', [['/head', '</head>', 62]]];
     }
 
     /**
@@ -75,5 +98,11 @@ final class TagReaderTest extends TestCase
         yield 'scripts that have no end' => ['</head>'.str_repeat('<script>a', 200_000), 1];
         yield 'tags that have no end' => ['</head>'.str_repeat('<script ', 200_000), 1];
         yield 'links that have no end' => ['</head>'.str_repeat('<link ', 200_000), 1];
+        yield 'names that have no end' => ['</head>'.str_repeat('<a', 200_000), 1];
+        yield 'values that have no end' => ['</head>'.str_repeat('<p a="', 200_000), 1];
+        yield 'values that have no end, of two kinds' => ['</head><p '.str_repeat('a=\'"', 200_001), 1];
+        yield 'spaces of a tag that has no end' => ['</head><p a'.str_repeat(' ', 1_000_000), 1];
+        yield 'attributes' => ['<p '.str_repeat('a="b" ', 50_000).'></head>', 1];
+        yield 'other tags' => [str_repeat('<p a="b">', 200_000).'</head>', 1];
     }
 }

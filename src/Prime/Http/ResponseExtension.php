@@ -23,13 +23,16 @@ final readonly class ResponseExtension implements ResponseExtensionInterface
 
     public function render(RequestInterface $request, ResponseInterface $response): ResponseInterface
     {
-        if ($this->isPage($request, $response)) {
+        $isPage = $this->isPage($request, $response);
+
+        if ($isPage) {
             $this->renderPage($request, $response);
         } elseif ($request->hasHeader('X-PHPFlasher-Script-Nonce')) {
             $this->renderPart($request, $response);
         }
 
-        if (TemplateRenderer::hasPrintedNotification($request)) {
+        // The application may print the notifications itself, or for another request that it handles
+        if (TemplateRenderer::hasPrintedNotification($request) || ($isPage && [] !== TemplateRenderer::getIdentifiers($response->getContent()))) {
             $this->keepForTheVisitor($response, true);
         }
 
