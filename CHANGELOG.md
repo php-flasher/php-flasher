@@ -5,6 +5,7 @@
 ### Fixed
 
 * fix [Laravel] Print the notifications where `@flasher_render` is. The directive printed nothing and the notifications were lost.
+* fix [Symfony] Open no session for a visitor without notification. Each HTML page sent a session cookie to a new visitor, and a public page became private.
 
 ## [v2.6.5](https://github.com/php-flasher/php-flasher/compare/v2.6.4...v2.6.5) - 2026-12-29
 

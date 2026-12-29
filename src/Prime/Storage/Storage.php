@@ -34,6 +34,10 @@ final readonly class Storage implements StorageInterface
 
     public function remove(Envelope ...$envelopes): void
     {
+        if ([] === $envelopes) {
+            return;
+        }
+
         $envelopes = IdStamp::indexById($envelopes);
         $stored = IdStamp::indexById($this->all());
         $envelopes = array_diff_key($stored, $envelopes);
@@ -48,6 +52,10 @@ final readonly class Storage implements StorageInterface
 
     private function save(Envelope ...$envelopes): void
     {
+        if ([] === $envelopes) {
+            return;
+        }
+
         $envelopes = IdStamp::indexById($envelopes);
         $stored = IdStamp::indexById($this->all());
         $envelopes = [...$stored, ...$envelopes];

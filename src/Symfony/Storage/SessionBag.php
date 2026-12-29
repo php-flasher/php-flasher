@@ -25,6 +25,11 @@ final readonly class SessionBag implements BagInterface
     {
         $session = $this->getSession();
 
+        // Reading a session opens it: the visitor gets a cookie and the page is no longer public
+        if ($session instanceof SessionInterface && !$this->isKnown($session)) {
+            return [];
+        }
+
         /** @var Envelope[] $envelopes */
         $envelopes = $session->get(self::ENVELOPES_NAMESPACE, []);
 
@@ -50,5 +55,15 @@ final readonly class SessionBag implements BagInterface
         }
 
         return $this->fallbackSession;
+    }
+
+    /**
+     * Whether the session may hold something: it is open, it was given an id, or the visitor came back with its cookie.
+     */
+    private function isKnown(SessionInterface $session): bool
+    {
+        return $session->isStarted()
+            || '' !== $session->getId()
+            || true === $this->requestStack->getCurrentRequest()?->hasPreviousSession();
     }
 }

@@ -37,6 +37,7 @@ final class SessionBagTest extends TestCase
     public function testGet(): void
     {
         $sessionMock = \Mockery::mock(SessionInterface::class);
+        $sessionMock->allows('isStarted')->andReturns(true);
         $sessionMock->expects('get')->andReturns([new Envelope(new Notification(), new IdStamp('1111'))]);
 
         $parameterBagMock = \Mockery::mock(ParameterBag::class);
