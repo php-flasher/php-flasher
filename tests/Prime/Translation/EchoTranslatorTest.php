@@ -33,6 +33,13 @@ final class EchoTranslatorTest extends TestCase
         $this->assertSame($id, $result, 'The Translate method should return the same id it received as input');
     }
 
+    public function testParametersAreReplaced(): void
+    {
+        $message = $this->translator->translate('Hello :name, :count new (:day)', [':name' => 'Ada', ':count' => 3, ':day' => null, ':roles' => ['admin']]);
+
+        $this->assertSame('Hello Ada, 3 new (:day)', $message);
+    }
+
     /**
      * This method is for testing if the getLocale method in EchoTranslator class always returns 'en'.
      */

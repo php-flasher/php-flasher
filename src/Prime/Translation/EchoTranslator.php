@@ -11,7 +11,9 @@ final readonly class EchoTranslator implements TranslatorInterface
      */
     public function translate(string $id, array $parameters = [], ?string $locale = null): string
     {
-        return $id;
+        $replacements = array_filter($parameters, static fn (mixed $value): bool => \is_scalar($value) || $value instanceof \Stringable);
+
+        return strtr($id, array_map(strval(...), $replacements));
     }
 
     public function getLocale(): string

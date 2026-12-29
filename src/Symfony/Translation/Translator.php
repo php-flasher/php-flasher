@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Flasher\Symfony\Translation;
 
+use Flasher\Prime\Translation\EchoTranslator;
 use Flasher\Prime\Translation\TranslatorInterface;
 use Symfony\Component\Translation\TranslatorBagInterface;
 use Symfony\Contracts\Translation\TranslatorInterface as SymfonyTranslatorInterface;
@@ -28,7 +29,7 @@ final readonly class Translator implements TranslatorInterface
             }
         }
 
-        return $id;
+        return (new EchoTranslator())->translate($id, $parameters, $locale);
     }
 
     public function getLocale(): string

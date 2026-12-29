@@ -8,6 +8,7 @@ use Flasher\Symfony\Translation\Translator;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Translation\MessageCatalogueInterface;
+use Symfony\Component\Translation\Translator as SymfonyTranslator;
 use Symfony\Component\Translation\TranslatorBagInterface;
 use Symfony\Contracts\Translation\TranslatorInterface as SymfonyTranslatorInterface;
 
@@ -75,6 +76,13 @@ final class TranslatorTest extends TestCase
 
         $translator = new Translator($symfonyTranslatorMock);
         $this->assertSame('key', $translator->translate('key', ['some_param' => 1]));
+    }
+
+    public function testMessageWithoutTranslationHasItsParameters(): void
+    {
+        $translator = new Translator(new SymfonyTranslator('en'));
+
+        $this->assertSame('Welcome back, Ada! (:day)', $translator->translate('Welcome back, :name! (:day)', [':name' => 'Ada', ':day' => null, ':roles' => ['admin']]));
     }
 
     public function testTranslateWithTranslatorBagInterfaceAndSpecificLocale(): void
