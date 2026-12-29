@@ -185,12 +185,12 @@ final readonly class Configuration implements ConfigurationInterface
                             // An array node would be empty when it is not set, and the files of the theme would be lost
                             ->variableNode('styles')
                                 ->info('CSS files for the theme')
-                                ->beforeNormalization()->always($this->toList(...))->end()
+                                ->beforeNormalization()->ifString()->then($this->toList(...))->end()
                                 ->validate()->ifTrue($this->isNotAListOfFiles(...))->thenInvalid('Expected a list of files, got %s.')->end()
                             ->end()
                             ->variableNode('scripts')
                                 ->info('JavaScript files for the theme')
-                                ->beforeNormalization()->always($this->toList(...))->end()
+                                ->beforeNormalization()->ifString()->then($this->toList(...))->end()
                                 ->validate()->ifTrue($this->isNotAListOfFiles(...))->thenInvalid('Expected a list of files, got %s.')->end()
                             ->end()
                             ->arrayNode('options')
@@ -211,11 +211,8 @@ final readonly class Configuration implements ConfigurationInterface
         return (array) $files;
     }
 
-    /**
-     * @param array<array-key, mixed> $files
-     */
-    private function isNotAListOfFiles(array $files): bool
+    private function isNotAListOfFiles(mixed $files): bool
     {
-        return array_filter($files, is_string(...)) !== $files;
+        return null !== $files && (!\is_array($files) || array_filter($files, is_string(...)) !== $files);
     }
 }

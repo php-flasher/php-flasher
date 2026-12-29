@@ -478,4 +478,16 @@ final class FlasherPluginTest extends TestCase
         // Top-level position should be preserved as default
         $this->assertSame('top-right', $config['plugins']['flasher']['options']['position']);
     }
+
+    public function testPartOfADefaultPresetIsChanged(): void
+    {
+        /** @var array{presets: array<string, array<string, mixed>>} $config */
+        $config = (new FlasherPlugin())->normalizeConfig(['presets' => ['created' => ['options' => ['timeout' => 3000]], 'saved' => 'Done']]);
+
+        $this->assertSame('success', $config['presets']['created']['type']);
+        $this->assertSame('The resource was created', $config['presets']['created']['message']);
+        $this->assertSame(['timeout' => 3000], $config['presets']['created']['options']);
+        $this->assertSame('success', $config['presets']['saved']['type']);
+        $this->assertSame('Done', $config['presets']['saved']['message']);
+    }
 }

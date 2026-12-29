@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Flasher\Tests\Symfony\DependencyInjection;
 
+use Flasher\Prime\EventDispatcher\EventListener\EnvelopeRemovalListener;
 use Flasher\Prime\Plugin\FlasherPlugin;
 use Flasher\Symfony\DependencyInjection\FlasherExtension;
 use Mockery\Adapter\Phpunit\MockeryTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\DependencyInjection\Compiler\ResolveInstanceofConditionalsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 final class FlasherExtensionTest extends MockeryTestCase
@@ -67,26 +70,39 @@ final class FlasherExtensionTest extends MockeryTestCase
         $this->extension->load([$config], $this->container);
         $this->extension->process($this->container);
 
-        $this->container->register('dummy.event_listener', \stdClass::class)
-            ->addTag('flasher.event_listener');
+        $this->container->register('dummy.event_listener', EnvelopeRemovalListener::class)->setAutoconfigured(true);
+        $this->container->register('dummy.other', \stdClass::class)->setAutoconfigured(true);
 
-        $this->extension->process($this->container);
+        (new ResolveInstanceofConditionalsPass())->process($this->container);
 
-        $tags = $this->container->getDefinition('dummy.event_listener')->getTags();
-        $this->assertArrayHasKey('flasher.event_listener', $tags);
+        $this->assertTrue($this->container->getDefinition('dummy.event_listener')->hasTag('flasher.event_listener'));
+        $this->assertFalse($this->container->getDefinition('dummy.other')->hasTag('flasher.event_listener'));
     }
 
-    public function testConditionalServiceRemoval(): void
+    /**
+     * @param array<string, mixed> $config
+     */
+    #[DataProvider('flashBagProvider')]
+    public function testFlashBagIsReadWhenAskedAndWithASession(array $config, bool $session, bool $expected): void
     {
-        $config = [
-            'default' => 'flasher',
-            'flash_bag' => false,
-        ];
+        if ($session) {
+            $this->container->register('session.factory', \stdClass::class);
+        }
 
         $this->extension->load([$config], $this->container);
         $this->extension->process($this->container);
 
-        $this->assertFalse($this->container->has('flasher.session_listener'));
+        $this->assertSame($expected, $this->container->has('flasher.session_listener'));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, bool, bool}>
+     */
+    public static function flashBagProvider(): iterable
+    {
+        yield 'by default' => [[], true, true];
+        yield 'turned off' => [['flash_bag' => false], true, false];
+        yield 'no session' => [[], false, false];
     }
 
     public function testPluginNameAliasIsSetCorrectly(): void

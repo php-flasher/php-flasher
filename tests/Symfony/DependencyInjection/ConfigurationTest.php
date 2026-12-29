@@ -318,6 +318,11 @@ final class ConfigurationTest extends TestCase
             ['themes' => ['mine' => ['scripts' => '/a.js', 'styles' => '/a.css']]],
             ['themes' => ['mine' => ['scripts' => ['/a.js'], 'styles' => ['/a.css']]]],
         ];
+        yield 'files of a theme left empty' => [['themes' => ['amazon' => ['styles' => null, 'scripts' => null]]], []];
+        yield 'options of a default preset' => [
+            ['presets' => ['created' => ['options' => ['timeout' => 3000]]]],
+            ['presets' => ['created' => ['type' => 'success', 'message' => 'The resource was created', 'options' => ['timeout' => 3000]]]],
+        ];
         yield 'message of a preset' => [['presets' => ['sent' => 'Sent']], ['presets' => ['sent' => ['message' => 'Sent']]]];
         yield 'list of presets' => [
             ['presets' => [['name' => 'created', 'type' => 'info', 'message' => 'Mine']]],
