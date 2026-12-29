@@ -109,7 +109,7 @@ flash()->flash('{{ type }}', '{{ message }}');
 | `$type`    | Notification type: <span class="text-white bg-green-600 px-2 py-1 rounded">success</span>, <span class="text-white bg-red-600 px-2 py-1 rounded">error</span>, <span class="text-white bg-yellow-600 px-2 py-1 rounded">warning</span>, <span class="text-white bg-blue-600 px-2 py-1 rounded">info</span> |
 | `$message` | The message you want to show to the user. This can include HTML: escape what a visitor has typed, with `e()` in Laravel or `htmlspecialchars()`. If you add links, make sure to add the right classes for your framework.                                                                                                                                                                  |
 | `$options` | Custom options for JavaScript libraries (toastr, noty, notyf, etc.).                                                                                                                                                                                                                                       |
-| `$title`   | The notification title. Can also include HTML.                                                                                                                                                                                                                                                             |
+| `$title`   | The notification title. This can include HTML too: escape what a visitor has typed.                                                                                                                                                                                                                                                             |
 
 --- 
 

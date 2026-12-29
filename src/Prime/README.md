@@ -31,8 +31,8 @@ flash('Profile updated!', 'success', [
     'position' => 'top-right',
 ]);
 
-// With translation
-flash()->translate([], 'fr')->info('Welcome back!');
+// With a parameter
+flash()->translate(['name' => 'Ada'])->info('Welcome back, :name!');
 ```
 
 ## Key Features

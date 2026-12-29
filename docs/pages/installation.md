@@ -176,7 +176,7 @@ flash()->flash('{{ type }}', '{{ message }}');
 | `$type`    | Notification type : <span class="text-white bg-green-600 px-2 py-1 rounded">success</span>, <span class="text-white bg-red-600 px-2 py-1 rounded">error</span>, <span class="text-white bg-yellow-600 px-2 py-1 rounded">warning</span>, <span class="text-white bg-blue-600 px-2 py-1 rounded">info</span> etc. |
 | `$message` | The body of the message you want to deliver to your user. This may contain HTML: escape what a visitor has typed, with `e()` in Laravel or `htmlspecialchars()`. If you add links, be sure to add the appropriate classes for the framework you are using.                                                                                                                                          |
 | `$options` | Custom options for javascript libraries (toastr, noty, notyf etc.)                                                                                                                                                                                                                                                |                                                                                                                                                                                                                                       |
-| `$title`   | The notification title, Can also include HTML                                                                                                                                                                                                                                                                       |
+| `$title`   | The notification title. This may contain HTML too: escape what a visitor has typed.                                                                                                                                                                                                                                                                       |
 
 
 --- 
@@ -558,7 +558,7 @@ flash()
     ->info('Check out our new features!');
 ```
 
-Then print only the notifications that have a delay of 1 second or more in your template.
+Then print only the notifications that have a delay of 1 second or more in your template. Set `inject_assets` to `false` in the configuration, or the other notifications are added to the page too.
 
 **<i class="fa-brands fa-laravel text-red-900 fa-xl"></i> Laravel**:
 

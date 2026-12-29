@@ -556,7 +556,7 @@ return Configuration::from([
         '/vendor/flasher/flasher.min.css',
     ],
 
-    // Set global options for all notifications (optional)
+    // Options of the default theme, the ones of a library go in 'plugins' => ['toastr' => ['options' => []]] (optional)
     // 'options' => [
     //     'timeout' => 5000, // Time in milliseconds before the notification disappears
     //     'position' => 'top-right', // Where the notification appears on the screen
@@ -616,7 +616,7 @@ return Configuration::from([
             <tr>
                 <td class="px-6 py-4 text-sm text-slate-900"><code>options.timeout</code></td>
                 <td class="px-6 py-4 text-sm text-slate-600">Default notification timeout (ms)</td>
-                <td class="px-6 py-4 text-sm text-slate-600"><code>5000</code></td>
+                <td class="px-6 py-4 text-sm text-slate-600"><code>10000</code></td>
             </tr>
             <tr>
                 <td class="px-6 py-4 text-sm text-slate-900"><code>options.position</code></td>

@@ -916,7 +916,7 @@ class PublishArticle extends Component
         // First notification
         flash()->success('Article published successfully!');
 
-        // Second notification (after a delay)
+        // Second notification: the question closes by itself after 3 seconds
         sweetalert()
             ->timer(3000)
             ->option('showCancelButton', true)

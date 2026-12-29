@@ -7,7 +7,13 @@
 * fix [Laravel] Print the notifications where `@flasher_render` is. The directive printed nothing and the notifications were lost. Run `php artisan view:clear` after the update, a view compiled before keeps the old directive.
 * fix [Symfony] Open no session for a new visitor without notification. Each HTML page sent a session cookie to a new visitor, and a public page became private. When a cache holds a public page, a notification now waits for the next page the application renders.
 * fix [Flasher] Give the script printed by `@flasher_render`, `<x-flasher />` and `flasher_render()` the nonce of the Content Security Policy. The browser refused it, and no notification was shown.
-* fix [Flasher] Give the nonce on every page that prints the notifications in its template: error pages, refused forms, `excluded_paths`, and applications where `inject_assets` is `false`.
+* fix [Flasher] Give the nonce on every page that prints the notifications in its template: error pages, refused forms, `excluded_paths`, and applications where `inject_assets` is `false`. A streamed page gives its own nonce to the script. In Laravel, a policy set by a global middleware or by one of the `web` group is not seen: see [Placement and Caching](https://php-flasher.io/laravel/#placement).
+* fix [Flasher] Add a nonce when the policy has `'strict-dynamic'`: the browser then ignores `'unsafe-inline'`.
+* fix [Flasher] Add the notifications to the page itself, and to the script printed by its template. A page that holds `</head>` in a script or in a comment was broken.
+* fix [Flasher] Show a notification on the page of a refused form, sent with the status 422. It waited for the next page.
+* fix [Flasher] Keep a notification for the next page when Turbo loads a frame. It was lost.
+* fix [Flasher] Show a message that is not valid UTF-8. The page failed and its notifications were lost.
+* fix [Flasher] Remove the `Content-Length` header when a notification is added to the page. The end of the page was cut.
 * fix [Flasher] Keep each Content Security Policy of a response that has several.
 * fix [Flasher] Ignore the nonce headers of a request when their value is not a nonce.
 * fix [Flasher] Mark a response `private` when a nonce is added to it or when it shows a notification.
@@ -16,11 +22,13 @@
 * fix [Symfony] Replace the parameters of a message that has no translation.
 * fix [Flasher] Show a notification that has a `view` when it is added after the template is rendered. It was lost.
 * fix [Flasher] Show a notification of several hops once on each page. A page that prints the notifications in its template, or in two places, showed it twice.
-* fix [Flasher] Keep the default presets (`created`, `updated`, `saved` and `deleted`) when the application defines its own.
+* fix [Flasher] Keep the default presets (`created`, `updated`, `saved` and `deleted`) when the application defines its own, and what it does not define in one of them.
 * fix [Laravel] Send the notifications of a Livewire update when the component prints them in its view. They were lost.
 * fix [Laravel] Show no notification a second time on the back button with `wire:navigate`.
-* fix [Laravel] Run the action of a notification once in a Livewire component after a visit with `wire:navigate`. It ran once per page visited.
+* fix [Laravel] Run the action of a notification once in a Livewire component after a visit with `wire:navigate`. It ran once per page visited when the pages print the notifications in their body.
+* fix [Laravel] Run the action of a notification only in the Livewire component that sent it. It ran in all the components of the page that have the same name.
 * fix [Laravel] Give the scripts for Livewire the nonce of the Content Security Policy.
+* fix [Laravel] Install the package in an application that has no `web` middleware group.
 * fix [Flasher] Show no notification a second time on the back button with Turbo.
 
 ## [v2.6.5](https://github.com/php-flasher/php-flasher/compare/v2.6.4...v2.6.5) - 2026-12-29

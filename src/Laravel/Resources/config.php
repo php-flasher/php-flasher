@@ -39,7 +39,7 @@ return Configuration::from([
     // Auto-inject assets into responses
     'inject_assets' => true,
 
-    // Regular expressions of the URLs where no asset is injected (e.g. '#/contact$#')
+    // Regular expressions of the URLs where no asset is injected (e.g. '#/contact(\?|$)#')
     'excluded_paths' => [],
 
     // Map Laravel session flash keys to notification types

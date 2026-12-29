@@ -637,7 +637,7 @@ flasher:
     # Automatically inject JavaScript and CSS assets into your HTML pages
     inject_assets: true
 
-    # Regular expressions of the paths where no asset is injected
+    # Regular expressions of the paths, with the query, where no asset is injected
     excluded_paths:
         - '/^\/_profiler/'
         - '/^\/_fragment/'
@@ -682,9 +682,9 @@ flasher:
 
                 <p class="mb-4">A public page stays public for a visitor who has no session. When a cache already holds the page, that copy has no notification: the notification waits for the next page your application renders.</p>
 
-                <p class="mb-4">When the response has a Content Security Policy, a nonce is added to it for the notification script. When the policy comes from your web server, give its nonce to the script in your layout: {% raw %}<code class="bg-slate-200 px-2 py-1 rounded text-slate-700">{{ flasher_render([], &#39;html&#39;, {csp_script_nonce: nonce, csp_style_nonce: nonce}) }}</code>{% endraw %}.</p>
+                <p class="mb-4">When the response has a Content Security Policy, a nonce is added to it for the notification script. When the policy comes from your web server, or when the page is a <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">StreamedResponse</code>, give its nonce to the script in your layout: {% raw %}<code class="bg-slate-200 px-2 py-1 rounded text-slate-700">{{ flasher_render([], &#39;html&#39;, {csp_script_nonce: nonce, csp_style_nonce: nonce}) }}</code>{% endraw %}.</p>
 
-                <p class="mb-4">A response is marked <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">private</code> when a nonce is added to it or when it shows a notification: both are for one visitor. To let a shared cache keep a page, leave the notifications out of its layout and add a regular expression that matches its path to <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">excluded_paths</code>, for example <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">'#^/contact$#'</code>.</p>
+                <p class="mb-4">A response is marked <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">private</code> when a nonce is added to it or when it shows a notification: both are for one visitor. When the nonce comes from your layout, mark the response yourself. To let a shared cache keep a page, leave the notifications out of its layout and add a regular expression that matches its path, with the query, to <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">excluded_paths</code>, for example <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">'#^/contact(\?|$)#'</code>.</p>
             </div>
 
             <!-- Presets Section -->

@@ -178,14 +178,14 @@ return Configuration::from([
         </div>
         <div class='p-6'>
             <div class='bg-slate-800 rounded-lg overflow-hidden mb-4'>
-                <pre class='language-php text-xs p-3 text-slate-50 overflow-x-auto'><code>// Set global options for all notifications
+                <pre class='language-php text-xs p-3 text-slate-50 overflow-x-auto'><code>// Set the options of the default theme
 'options' => [
     'timeout' => 5000,
     'position' => 'top-right',
 ],</code></pre>
             </div>
             <p class='text-slate-600 text-sm mb-3'>
-                This setting defines default behavior for all notifications:
+                This setting is for the notifications of the default theme. The options of a library, such as Toastr, go in <code class='bg-slate-100 px-1 py-0.5 rounded text-slate-700'>plugins</code>:
             </p>
             <ul class='space-y-1 text-sm text-slate-600'>
                 <li class='flex items-start'>
@@ -215,19 +215,19 @@ return Configuration::from([
                 <pre class='language-php text-xs p-3 text-slate-50 overflow-x-auto'><code>'inject_assets' => true,</code></pre>
             </div>
             <p class='text-slate-600 text-sm mb-3'>
-                This option controls the assets of your pages:
+                This option adds the notifications to your pages, with their assets:
             </p>
             <ul class='space-y-1 text-sm text-slate-600'>
                 <li class='flex items-start'>
                     <i class='fa-solid fa-check text-indigo-500 mt-1 mr-2'></i>
                     <span><code
-                            class='bg-slate-100 px-1 py-0.5 rounded text-slate-700'>inject_assets</code>: When <code>true</code>, PHPFlasher automatically adds the required JavaScript and CSS to your pages</span>
+                            class='bg-slate-100 px-1 py-0.5 rounded text-slate-700'>inject_assets</code>: When <code>true</code>, PHPFlasher automatically adds the notifications and the required JavaScript and CSS to your pages</span>
                 </li>
             </ul>
             <div class="bg-amber-50 p-3 mt-3 rounded-lg border border-amber-100">
                 <p class="text-xs text-amber-800 mb-0">
                     <i class="fa-solid fa-exclamation-triangle mr-1"></i> Setting <code>inject_assets</code> to <code>false</code>
-                    means you'll need to manually include the required assets in your templates.
+                    means you'll need to print the notifications in your templates with <code>@flasher_render</code>, which loads the assets too.
                 </p>
             </div>
         </div>
@@ -376,9 +376,13 @@ return Configuration::from([
     'styles' => [
         '/vendor/flasher/flasher.min.css',
     ],
-    'options' => [
-        'timeout' => 5000,
-        'position' => 'top-right',
+    'plugins' => [
+        'toastr' => [
+            'options' => [
+                'timeOut' => 5000,
+                'positionClass' => 'toast-top-right',
+            ],
+        ],
     ],
     'inject_assets' => true,
     'flash_bag' => [
@@ -405,9 +409,13 @@ return Configuration::from([
     'styles' => [
         'https://cdn.example.com/flasher.min.css',
     ],
-    'options' => [
-        'timeout' => 8000,
-        'position' => 'top-center',
+    'plugins' => [
+        'sweetalert' => [
+            'options' => [
+                'timer' => 8000,
+                'position' => 'top',
+            ],
+        ],
     ],
     'inject_assets' => true,
     'excluded_paths' => [
@@ -702,7 +710,7 @@ flash()->preset('login_failed', [
             <td class="px-6 py-4 text-sm text-slate-900 whitespace-nowrap font-medium">options.timeout</td>
             <td class="px-6 py-4 text-sm text-slate-600">Default notification display time (ms)</td>
             <td class="px-6 py-4 text-sm text-slate-600"><code
-                    class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">5000</code></td>
+                    class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">10000</code></td>
         </tr>
         <tr>
             <td class="px-6 py-4 text-sm text-slate-900 whitespace-nowrap font-medium">options.position</td>
