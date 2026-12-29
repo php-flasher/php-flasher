@@ -13,6 +13,7 @@ use Flasher\Prime\Response\Response;
 use Flasher\Prime\Stamp\PluginStamp;
 use Flasher\Prime\Template\TemplateEngineInterface;
 use Livewire\LivewireManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class HtmlPresenterTest extends TestCase
@@ -213,6 +214,54 @@ final class HtmlPresenterTest extends TestCase
         $this->assertStringContainsString('const mainScript = "\'; alert(\'xss\'); \/\/";', $result);
         // The raw malicious string should NOT appear unescaped
         $this->assertStringNotContainsString("const mainScript = ''; alert('xss');", $result);
+    }
+
+    public function testRenderEscapesTagsInMessages(): void
+    {
+        $message = '<!--<script>';
+
+        $notification = new Notification();
+        $notification->setMessage($message);
+
+        $envelopes = [new Envelope($notification)];
+        $presenter = new HtmlPresenter();
+
+        // "<!--<script>" would stop the browser from seeing the closing </script> tag
+        $this->assertStringNotContainsString('<!--', $presenter->render(new Response($envelopes, [])));
+
+        // The message itself is unchanged once the JSON is decoded
+        $json = $presenter->render(new Response($envelopes, ['envelopes_only' => true]));
+        $options = json_decode($json, true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertSame($message, $options['envelopes'][0]['message']);
+    }
+
+    #[DataProvider('unsafePayloadProvider')]
+    public function testPayloadNeverContainsRawTags(string $value): void
+    {
+        $notification = new Notification();
+        $notification->setTitle($value);
+        $notification->setMessage($value);
+        $notification->setOption('footer', $value);
+
+        // On a second render this JSON is injected as is into the script already on the page
+        $json = (new HtmlPresenter())->render(new Response([new Envelope($notification)], ['envelopes_only' => true]));
+
+        $this->assertStringNotContainsString('<', $json);
+        $this->assertStringNotContainsString('>', $json);
+
+        $envelope = json_decode($json, true, 512, \JSON_THROW_ON_ERROR)['envelopes'][0];
+        $this->assertSame([$value, $value, $value], [$envelope['title'], $envelope['message'], $envelope['options']['footer']]);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function unsafePayloadProvider(): iterable
+    {
+        yield 'comment and script' => ['<!--<script>'];
+        yield 'uppercase script' => ['<!-- <SCRIPT>alert(1)</SCRIPT>'];
+        yield 'closing tags' => ['</script></body></html>'];
+        yield 'allowed html, quotes and unicode' => ['<b class="x">L\'été</b> 🎉'];
     }
 
     public function testRenderWithHtmlMetadata(): void
