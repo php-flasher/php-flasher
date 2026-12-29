@@ -29,8 +29,8 @@
     "prefer-stable": true,
     "require": {
         "php": ">=8.2",
-        "php-flasher/flasher-laravel": "^2.6.3",
-        "php-flasher/flasher-notyf": "^2.6.3"
+        "php-flasher/flasher-laravel": "^2.6.4",
+        "php-flasher/flasher-notyf": "^2.6.4"
     },
     "autoload": {
         "psr-4": {

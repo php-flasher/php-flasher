@@ -1,6 +1,6 @@
 {
     "name": "@flasher/flasher-notyf",
-    "version": "2.6.3",
+    "version": "2.6.4",
     "type": "module",
     "license": "MIT",
     "main": "dist/flasher-notyf.cjs.js",
@@ -11,7 +11,7 @@
         "ncu": "ncu -u"
     },
     "peerDependencies": {
-        "@flasher/flasher": "^2.6.3",
+        "@flasher/flasher": "^2.6.4",
         "notyf": "^3.10.0"
     }
 }
