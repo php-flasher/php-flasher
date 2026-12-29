@@ -7,6 +7,7 @@ namespace Flasher\Prime\Storage\Filter;
 use Flasher\Prime\Exception\CriteriaNotRegisteredException;
 use Flasher\Prime\Storage\Filter\Criteria\CriteriaInterface;
 use Flasher\Prime\Storage\Filter\Criteria\DelayCriteria;
+use Flasher\Prime\Storage\Filter\Criteria\ExceptCriteria;
 use Flasher\Prime\Storage\Filter\Criteria\FilterCriteria;
 use Flasher\Prime\Storage\Filter\Criteria\HopsCriteria;
 use Flasher\Prime\Storage\Filter\Criteria\LimitCriteria;
@@ -33,6 +34,7 @@ final class FilterFactory implements FilterFactoryInterface
             'stamps' => StampsCriteria::class,
             'filter' => FilterCriteria::class,
             'presenter' => PresenterCriteria::class,
+            'except' => ExceptCriteria::class,
         ];
 
         foreach ($criteriaClasses as $name => $criteriaClass) {

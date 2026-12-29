@@ -53,18 +53,22 @@ final class HtmlPresenter implements PresenterInterface
         $escapedNonceJs = $nonce ? json_encode($nonce, \JSON_THROW_ON_ERROR) : '""';
         $scriptTagWithNonce = $nonce ? "tag.setAttribute('nonce', {$escapedNonceJs});" : '';
         $livewireListener = $this->getLivewireListenerScript();
+        // When Livewire puts a page back, it runs the scripts of the body again but the ones marked this way
+        $navigateOnce = '' !== $livewireListener ? ' data-navigate-once' : '';
 
         return $html.<<<JAVASCRIPT
-            <script type="text/javascript" class="flasher-js"{$nonceAttribute}>
+            <script type="text/javascript" class="flasher-js"{$nonceAttribute}{$navigateOnce}>
                 (function(window, document) {
+                    const isObject = (value) => typeof value === 'object' && value !== null;
+
                     const merge = (first, second) => {
                         if (Array.isArray(first) && Array.isArray(second)) {
                             return [...first, ...second.filter(item => !first.includes(item))];
                         }
 
-                        if (typeof first === 'object' && typeof second === 'object') {
+                        if (isObject(first) && isObject(second)) {
                             for (const [key, value] of Object.entries(second)) {
-                                first[key] = key in first ? { ...first[key], ...value } : value;
+                                first[key] = isObject(first[key]) && isObject(value) ? { ...first[key], ...value } : value;
                             }
                             return first;
                         }
@@ -126,7 +130,9 @@ final class HtmlPresenter implements PresenterInterface
                     };
 
                     const addRenderListener = () => {
-                        if (1 === document.querySelectorAll('script.flasher-js').length) {
+                        // A navigation may replace the scripts of the page, the document and its listeners stay
+                        if (!document.flasherListening) {
+                            document.flasherListening = true;
                             document.addEventListener('flasher:render', render);
                             document.addEventListener('turbo:before-cache', () => {
                                 document.querySelectorAll('.fl-wrapper').forEach(el => el.remove());

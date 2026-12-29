@@ -62,7 +62,11 @@ return static function (ContainerConfigurator $container): void {
             ->tag('kernel.event_subscriber')
 
         ->set('flasher.twig_extension', FlasherTwigExtension::class)
-            ->args([service('flasher')])
+            ->args([
+                service('flasher'),
+                service('flasher.csp_handler'),
+                service('request_stack'),
+            ])
             ->tag('twig.extension')
 
         ->set('flasher.session_listener', SessionListener::class)

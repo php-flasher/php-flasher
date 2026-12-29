@@ -4,9 +4,14 @@
 
 ### Fixed
 
-* fix [Laravel] Print the notifications where `@flasher_render` is. The directive printed nothing and the notifications were lost.
+* fix [Laravel] Print the notifications where `@flasher_render` is. The directive printed nothing and the notifications were lost. Run `php artisan view:clear` after the update, a view compiled before keeps the old directive.
 * fix [Symfony] Open no session for a new visitor without notification. Each HTML page sent a session cookie to a new visitor, and a public page became private. When a cache holds a public page, a notification now waits for the next page the application renders.
+* fix [Flasher] Give the script printed by `@flasher_render`, `<x-flasher />` and `flasher_render()` the nonce of the Content Security Policy. The browser refused it, and no notification was shown.
+* fix [Flasher] Mark a response `private` when a nonce is added to its Content Security Policy.
+* fix [Flasher] Show a notification of several hops once on each page. A page that prints the notifications in its template showed it twice.
 * fix [Flasher] Keep the default presets (`created`, `updated`, `saved` and `deleted`) when the application defines its own.
+* fix [Laravel] Send the notifications of a Livewire update when the component prints them in its view. They were lost.
+* fix [Laravel] Show no notification a second time on the back button with `wire:navigate`.
 
 ## [v2.6.5](https://github.com/php-flasher/php-flasher/compare/v2.6.4...v2.6.5) - 2026-12-29
 

@@ -14,6 +14,7 @@ use Flasher\Laravel\Middleware\SessionMiddleware;
 use Flasher\Laravel\Storage\SessionBag;
 use Flasher\Laravel\Support\PluginServiceProvider;
 use Flasher\Laravel\Template\BladeTemplateEngine;
+use Flasher\Laravel\Template\TemplateRenderer;
 use Flasher\Laravel\Translation\Translator;
 use Flasher\Prime\Asset\AssetManager;
 use Flasher\Prime\Container\FlasherContainer;
@@ -59,6 +60,7 @@ final class FlasherServiceProvider extends PluginServiceProvider
         $this->registerStorageManager();
         $this->registerEventDispatcher();
         $this->registerCspHandler();
+        $this->registerTemplateRenderer();
         $this->registerAssetManager();
     }
 
@@ -283,6 +285,18 @@ final class FlasherServiceProvider extends PluginServiceProvider
         });
     }
 
+    private function registerTemplateRenderer(): void
+    {
+        $this->app->singleton('flasher.template_renderer', static function (Application $app) {
+            return new TemplateRenderer(
+                $app->make('flasher'),
+                $app->make('flasher.csp_handler'),
+                static fn () => app('request'),
+                static fn () => class_exists(LivewireManager::class) && app()->bound('livewire') && app('livewire')->isLivewireRequest(),
+            );
+        });
+    }
+
     private function registerAssetManager(): void
     {
         $this->app->singleton('flasher.asset_manager', static function (Application $app) {
@@ -302,7 +316,7 @@ final class FlasherServiceProvider extends PluginServiceProvider
                 $expression = substr($expression, 1, -1);
             }
 
-            return "<?php echo app('flasher')->render('html', $expression); ?>";
+            return "<?php echo app('flasher.template_renderer')->render($expression); ?>";
         });
 
         $blade->component(FlasherComponent::class, 'flasher');

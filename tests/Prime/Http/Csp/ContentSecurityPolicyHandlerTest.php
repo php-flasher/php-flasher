@@ -8,6 +8,7 @@ use Flasher\Prime\Http\Csp\ContentSecurityPolicyHandler;
 use Flasher\Prime\Http\Csp\NonceGeneratorInterface;
 use Flasher\Prime\Http\RequestInterface;
 use Flasher\Prime\Http\ResponseInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -98,6 +99,46 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
             'csp_script_nonce' => 'generated-nonce',
             'csp_style_nonce' => 'generated-nonce',
         ], $nonces);
+    }
+
+    #[DataProvider('cacheControlProvider')]
+    public function testResponseWithANonceIsKeptOutOfSharedCaches(?string $policy, ?string $cacheControl, ?string $expected): void
+    {
+        $headers = array_filter(['Content-Security-Policy' => $policy, 'Cache-Control' => $cacheControl], is_string(...));
+
+        $this->responseMock->method('hasHeader')->willReturnCallback(static function (string $name) use (&$headers) {
+            return isset($headers[$name]);
+        });
+        $this->responseMock->method('getHeader')->willReturnCallback(static function (string $name) use (&$headers) {
+            return $headers[$name] ?? null;
+        });
+        $this->responseMock->method('setHeader')->willReturnCallback(static function (string $name, string $value) use (&$headers) {
+            $headers[$name] = $value;
+        });
+
+        $this->cspHandler->updateResponseHeaders($this->requestMock, $this->responseMock);
+
+        $this->assertSame($expected, $headers['Cache-Control'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{?string, ?string, ?string}>
+     */
+    public static function cacheControlProvider(): iterable
+    {
+        $policy = "script-src 'self'";
+
+        yield 'public' => [$policy, 'public', 'private'];
+        yield 'public first' => [$policy, 'public, max-age=3600', 'max-age=3600, private'];
+        yield 'public last' => [$policy, 'max-age=3600, public', 'max-age=3600, private'];
+        yield 'both, without spaces' => [$policy, 'max-age=60,Public,S-MaxAge=7200,must-revalidate', 'max-age=60,must-revalidate, private'];
+        yield 'shared age only' => [$policy, 's-maxage=7200', 'private'];
+        yield 'already private' => [$policy, 'max-age=3600, private', 'max-age=3600, private'];
+        yield 'name that starts the same way' => [$policy, 'max-age=60, public-data', 'max-age=60, public-data'];
+        yield 'no cache header' => [$policy, null, null];
+        yield 'no policy' => [null, 'public, max-age=3600', 'public, max-age=3600'];
+        yield 'policy that allows inline scripts' => ["script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'", 'public', 'public'];
+        yield 'policy without scripts and styles' => ["img-src 'self'", 'public', 'public'];
     }
 
     public function testDisableCsp(): void

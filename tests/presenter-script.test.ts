@@ -7,10 +7,11 @@ const MAIN_SCRIPT = '/vendor/flasher/flasher.min.js'
 const presenter = readFileSync(resolve(__dirname, '../src/Prime/Response/Presenter/HtmlPresenter.php'), 'utf8')
 const [, template] = presenter.match(/<script type="text\/javascript"[^>]*>([\s\S]*?)<\/script>/) as RegExpMatchArray
 
-function runBlock(message: string) {
+function runBlock(message: string, options: object = {}, added: object[] = []) {
     const script = template
         .replace('{$escapedMainScript}', JSON.stringify(MAIN_SCRIPT))
-        .replace('{$jsonOptions}', JSON.stringify({ envelopes: [{ message }] }))
+        .replace('{$jsonOptions}', JSON.stringify({ envelopes: [{ message }], ...options }))
+        .replace('{$replaceMe}', added.map(item => `options.push(${JSON.stringify(item)});`).join('\n'))
         .replace(/\{\$\w+\}/g, '')
 
     // eslint-disable-next-line no-new-func
@@ -67,5 +68,41 @@ describe('inline script of the HTML presenter', () => {
         runBlock('First')
 
         expect(rendered()).toEqual(['First'])
+    })
+
+    it('should merge what the response adds to the block of the template', () => {
+        const render = vi.fn()
+        ;(window as any).flasher = { render }
+
+        runBlock('First', {
+            options: { 'theme.flasher': { timeout: 5000, position: 'top-right' }, 'toastr': [] },
+            context: { csp_script_nonce: 'abc', csp_style_nonce: null },
+        }, [{
+            envelopes: [{ message: 'Second' }],
+            options: { 'theme.flasher': { timeout: 1000 }, 'toastr': { closeButton: true } },
+            context: { csp_script_nonce: 'abc', csp_style_nonce: 'def' },
+        }])
+
+        expect(render.mock.calls).toEqual([[{
+            envelopes: [{ message: 'First' }, { message: 'Second' }],
+            options: { 'theme.flasher': { timeout: 1000, position: 'top-right' }, 'toastr': { closeButton: true } },
+            context: { csp_script_nonce: 'abc', csp_style_nonce: 'def' },
+        }]])
+    })
+
+    it('should listen once when a navigation replaces the script of the page', () => {
+        const render = vi.fn()
+        ;(window as any).flasher = { render }
+
+        for (const message of ['First', 'Second']) {
+            document.body.innerHTML = '<script class="flasher-js"></script>'
+            runBlock(message)
+        }
+        document.body.innerHTML = ''
+
+        render.mockClear()
+        document.dispatchEvent(new CustomEvent('flasher:render', { detail: { envelopes: [{ message: 'Third' }] } }))
+
+        expect(render).toHaveBeenCalledTimes(1)
     })
 })

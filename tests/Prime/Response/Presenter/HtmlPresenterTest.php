@@ -38,16 +38,18 @@ final class HtmlPresenterTest extends TestCase
         $livewireListener = $this->getLivewireListenerScript();
 
         $response = <<<JAVASCRIPT
-            <script type="text/javascript" class="flasher-js">
+            <script type="text/javascript" class="flasher-js" data-navigate-once>
                 (function(window, document) {
+                    const isObject = (value) => typeof value === 'object' && value !== null;
+
                     const merge = (first, second) => {
                         if (Array.isArray(first) && Array.isArray(second)) {
                             return [...first, ...second.filter(item => !first.includes(item))];
                         }
 
-                        if (typeof first === 'object' && typeof second === 'object') {
+                        if (isObject(first) && isObject(second)) {
                             for (const [key, value] of Object.entries(second)) {
-                                first[key] = key in first ? { ...first[key], ...value } : value;
+                                first[key] = isObject(first[key]) && isObject(value) ? { ...first[key], ...value } : value;
                             }
                             return first;
                         }
@@ -109,7 +111,9 @@ final class HtmlPresenterTest extends TestCase
                     };
 
                     const addRenderListener = () => {
-                        if (1 === document.querySelectorAll('script.flasher-js').length) {
+                        // A navigation may replace the scripts of the page, the document and its listeners stay
+                        if (!document.flasherListening) {
+                            document.flasherListening = true;
                             document.addEventListener('flasher:render', render);
                             document.addEventListener('turbo:before-cache', () => {
                                 document.querySelectorAll('.fl-wrapper').forEach(el => el.remove());
@@ -282,7 +286,7 @@ final class HtmlPresenterTest extends TestCase
 
         $result = $presenter->render($response);
 
-        $this->assertStringContainsString('<script type="text/javascript" class="flasher-js">', $result);
+        $this->assertStringContainsString('<script type="text/javascript" class="flasher-js" data-navigate-once>', $result);
     }
 
     public function testRenderEmbedsPrefixedMainScriptWhenPublicPathIsConfigured(): void

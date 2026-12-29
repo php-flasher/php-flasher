@@ -788,6 +788,42 @@ final class ResponseExtensionTest extends TestCase
         $responseExtension->render($request, $response);
     }
 
+    #[DataProvider('printedProvider')]
+    public function testWhatThePageAlreadyHoldsIsNotAskedAgain(string $page, array $criteria): void
+    {
+        $flasher = \Mockery::mock(FlasherInterface::class);
+        $cspHandler = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class);
+        $request = \Mockery::mock(RequestInterface::class, ['isXmlHttpRequest' => false, 'isHtmlRequestFormat' => true]);
+        $response = \Mockery::mock(ResponseInterface::class, [
+            'isSuccessful' => true,
+            'isHtml' => true,
+            'isRedirection' => false,
+            'isAttachment' => false,
+            'isJson' => false,
+            'getContent' => $page,
+        ]);
+        $response->allows('setContent');
+
+        $cspHandler->allows('updateResponseHeaders')->andReturn([]);
+        $flasher->expects('render')->with('html', $criteria, \Mockery::any())->andReturn('{"envelopes":[]}');
+
+        (new ResponseExtension($flasher, $cspHandler))->render($request, $response);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function printedProvider(): iterable
+    {
+        $end = HtmlPresenter::FLASHER_REPLACE_ME.'</body>';
+
+        yield 'nothing printed' => ['options.push({"envelopes":[]});'.$end, []];
+        yield 'two printed' => ['options.push({"envelopes":[{"message":"a","metadata":{"id":"11"}},{"message":"b","metadata":{"id":"22"}}]});'.$end, ['except' => ['11', '22']]];
+        yield 'escaped identifier' => ['options.push({"envelopes":[{"metadata":{"id":"a\/b\"c\u003C"}}]});'.$end, ['except' => ['a/b"c<']]];
+        yield 'identifier in the text of a message' => ['options.push({"envelopes":[{"message":"\"id\":\"11\""}]});'.$end, []];
+        yield 'identifier of another script' => ['<script>var user = {"id":"11"}</script></body>', []];
+    }
+
     public function testRenderWithFlasherReplaceMePlaceholder(): void
     {
         $flasher = \Mockery::mock(FlasherInterface::class);

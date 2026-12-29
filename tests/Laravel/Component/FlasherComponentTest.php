@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Flasher\Tests\Laravel\Component;
 
 use Flasher\Laravel\Component\FlasherComponent;
+use Flasher\Laravel\Template\TemplateRenderer;
 use Flasher\Prime\FlasherInterface;
+use Flasher\Prime\Http\Csp\ContentSecurityPolicyHandlerInterface;
 use Illuminate\Container\Container;
+use Illuminate\Http\Request;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
 
@@ -27,7 +30,10 @@ final class FlasherComponentTest extends TestCase
         $flasherServiceMock->allows('render')
                            ->andReturns('Your expected result');
 
-        Container::getInstance()->instance('flasher', $flasherServiceMock);
+        $cspHandlerMock = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class);
+        $cspHandlerMock->allows('getNonces')->andReturns([]);
+
+        Container::getInstance()->instance('flasher.template_renderer', new TemplateRenderer($flasherServiceMock, $cspHandlerMock, static fn () => new Request(), static fn () => false));
 
         $this->flasherComponent = new FlasherComponent('{"key":"value"}', '{"key":"value"}');
     }

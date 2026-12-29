@@ -54,7 +54,10 @@ final readonly class ResponseExtension implements ResponseExtensionInterface
             'csp_style_nonce' => $nonces['csp_style_nonce'] ?? null,
         ];
 
-        $htmlResponse = $this->flasher->render('html', [], $context);
+        // A notification of several hops stays in the storage once the template has printed it
+        $printed = $alreadyRendered ? $this->getPrintedIdentifiers($content) : [];
+
+        $htmlResponse = $this->flasher->render('html', [] === $printed ? [] : ['except' => $printed], $context);
 
         if (empty($htmlResponse)) {
             return $response;
@@ -70,6 +73,16 @@ final readonly class ResponseExtension implements ResponseExtensionInterface
         $response->setContent($content);
 
         return $response;
+    }
+
+    /**
+     * @return string[]
+     */
+    private function getPrintedIdentifiers(string $content): array
+    {
+        preg_match_all('/"id":("(?:[^"\\\\]|\\\\.)*+")/', $content, $matches);
+
+        return array_values(array_filter(array_map(static fn (string $id): mixed => json_decode($id), $matches[1]), 'is_string'));
     }
 
     private function isRenderable(RequestInterface $request, ResponseInterface $response): bool

@@ -8,6 +8,8 @@ use Flasher\Prime\FlasherInterface;
 use Flasher\Tests\Laravel\TestCase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class RenderDirectiveTest extends TestCase
 {
@@ -35,19 +37,93 @@ final class RenderDirectiveTest extends TestCase
 
     public function testMessageIsShownOnceOnAPageThatUsesTheDirective(): void
     {
-        config()->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
-
-        Route::middleware('web')->get('/page', function () {
-            $this->flasher()->success('Saved');
-
-            return Blade::render('<!DOCTYPE html><html><head></head><body>@flasher_render</body></html>', deleteCachedView: true);
-        });
-
-        $html = (string) $this->get('/page')->assertOk()->getContent();
+        $html = (string) $this->visit('@flasher_render', fn () => $this->flasher()->success('Saved'))->getContent();
 
         $this->assertSame(['Saved'], $this->messages($html));
         $this->assertSame(1, substr_count($html, 'class="flasher-js"'));
         $this->assertGreaterThan(strpos($html, '<body>'), strpos($html, 'class="flasher-js"'));
+    }
+
+    #[DataProvider('templateProvider')]
+    public function testScriptHasTheNonceOfThePolicy(string $template): void
+    {
+        $response = $this->visit($template, fn () => $this->flasher()->success('Saved'), ['Content-Security-Policy' => "script-src 'self'"]);
+
+        $html = (string) $response->getContent();
+        $this->assertSame(['Saved'], $this->messages($html));
+        $this->assertSame(1, preg_match("/script-src 'self' 'unsafe-inline' 'nonce-([^']+)'/", (string) $response->headers->get('Content-Security-Policy'), $policy));
+        $this->assertSame(1, preg_match_all('/<script\b[^>]*class="flasher-js"[^>]*>/', $html, $scripts));
+        $this->assertStringContainsString(" nonce='{$policy[1]}'", $scripts[0][0]);
+        // The main script is added by this one, with the same nonce
+        $this->assertStringContainsString("tag.setAttribute('nonce', \"{$policy[1]}\");", $html);
+    }
+
+    #[DataProvider('templateProvider')]
+    public function testEachPageHasItsOwnNonce(string $template): void
+    {
+        $nonces = [];
+        foreach (['/first', '/second'] as $path) {
+            $html = (string) $this->visit($template, null, ['Content-Security-Policy' => "script-src 'self'"], $path)->getContent();
+            $this->assertSame(1, preg_match("/<script\b[^>]* nonce='([^']+)'/", $html, $matches));
+            $nonces[] = $matches[1];
+        }
+
+        $this->assertNotSame($nonces[0], $nonces[1]);
+    }
+
+    public function testNonceGivenInTheTemplateIsUsed(): void
+    {
+        $html = Blade::render("@flasher_render([], ['csp_script_nonce' => 'mine'])", deleteCachedView: true);
+
+        $this->assertStringContainsString(" nonce='mine'", $html);
+    }
+
+    #[DataProvider('templateProvider')]
+    public function testMessageOfTwoHopsIsShownOnceOnEachPage(string $template): void
+    {
+        $first = $this->visit($template, fn () => $this->flasher()->hops(2)->success('Saved'));
+        $this->assertSame(['Saved'], $this->messages((string) $first->getContent()));
+
+        $second = $this->visit($template, path: '/second');
+        $this->assertSame(['Saved'], $this->messages((string) $second->getContent()));
+
+        $third = $this->visit($template, path: '/third');
+        $this->assertSame([], $this->messages((string) $third->getContent()));
+    }
+
+    #[DataProvider('templateProvider')]
+    public function testMessageAddedAfterTheTemplateIsShownToo(string $template): void
+    {
+        $response = $this->visit("$template @php(app('flasher')->hops(2)->success('Late'))", fn () => $this->flasher()->hops(2)->success('Saved'));
+
+        $this->assertSame(['Saved', 'Late'], $this->messages((string) $response->getContent()));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function templateProvider(): iterable
+    {
+        yield 'directive' => ['@flasher_render'];
+        yield 'component' => ['<x-flasher />'];
+    }
+
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     */
+    private function visit(string $template, ?\Closure $before = null, array $headers = [], string $path = '/page'): TestResponse
+    {
+        config()->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
+
+        Route::middleware('web')->get($path, function () use ($template, $before, $headers) {
+            $before?->__invoke();
+
+            return response(Blade::render("<!DOCTYPE html><html><head></head><body>$template</body></html>", deleteCachedView: true), 200, $headers);
+        });
+
+        return $this->get($path)->assertOk();
     }
 
     private function flasher(): FlasherInterface

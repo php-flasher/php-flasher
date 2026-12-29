@@ -37,7 +37,7 @@ final class SessionUsageTest extends TestCase
     {
         $this->kernel->shutdown();
 
-        // Symfony registers an exception handler when a debug kernel handles a request
+        // Symfony registers an exception handler when a debug kernel boots
         restore_exception_handler();
 
         parent::tearDown();
@@ -51,6 +51,17 @@ final class SessionUsageTest extends TestCase
         $this->assertSame([], $response->headers->getCookies());
         $this->assertTrue($response->headers->hasCacheControlDirective('public'));
         $this->assertSame('3600', $response->headers->getCacheControlDirective('max-age'));
+    }
+
+    public function testPublicPageWithANonceIsKeptOutOfSharedCaches(): void
+    {
+        $page = fn () => (new Response(self::PAGE, 200, ['Content-Security-Policy' => "script-src 'self'"]))->setPublic()->setMaxAge(3600)->setSharedMaxAge(7200);
+
+        $response = $this->visit($page);
+
+        $this->assertStringContainsString("'nonce-", (string) $response->headers->get('Content-Security-Policy'));
+        $this->assertSame([], $response->headers->getCookies());
+        $this->assertSame('max-age=3600, private', $response->headers->get('Cache-Control'));
     }
 
     public function testMessageOfANewVisitorIsShownAfterARedirect(): void

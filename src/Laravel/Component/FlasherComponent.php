@@ -22,7 +22,7 @@ final class FlasherComponent extends Component
         $context = $this->decodeJson($this->context);
 
         // Laravel compiles a returned string as a Blade template, the output must be used as is
-        return new HtmlString(app('flasher')->render('html', $criteria, $context));
+        return new HtmlString(app('flasher.template_renderer')->render($criteria, $context));
     }
 
     /**

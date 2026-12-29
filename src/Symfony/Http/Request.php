@@ -93,4 +93,9 @@ final readonly class Request implements RequestInterface
     {
         return $this->request->headers->get($key);
     }
+
+    public function setHeader(string $key, string $value): void
+    {
+        $this->request->headers->set($key, $value);
+    }
 }

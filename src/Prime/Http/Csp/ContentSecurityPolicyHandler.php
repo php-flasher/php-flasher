@@ -36,6 +36,12 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
         $response?->setHeader(self::SCRIPT_NONCE_HEADER, $nonces['csp_script_nonce']);
         $response?->setHeader(self::STYLE_NONCE_HEADER, $nonces['csp_style_nonce']);
 
+        // A template asks before there is a response: the policy must then get the nonces that are in the page
+        if (!$response instanceof ResponseInterface && method_exists($request, 'setHeader')) {
+            $request->setHeader(self::SCRIPT_NONCE_HEADER, $nonces['csp_script_nonce']);
+            $request->setHeader(self::STYLE_NONCE_HEADER, $nonces['csp_style_nonce']);
+        }
+
         return $nonces;
     }
 
@@ -149,7 +155,25 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
             $response->setHeader($header, $this->generateCspHeader($directives));
         }
 
+        $this->makePrivate($response);
+
         return $nonces;
+    }
+
+    /**
+     * A nonce is for one response: a shared cache must not send it to the next visitors.
+     */
+    private function makePrivate(ResponseInterface $response): void
+    {
+        if (!$response->hasHeader('Cache-Control')) {
+            return;
+        }
+
+        $directives = preg_replace('/(?:^|,)\s*(?:public|s-maxage\s*=[^,]*)\s*(?=,|$)/i', '', (string) $response->getHeader('Cache-Control'), -1, $count);
+
+        if (0 < $count) {
+            $response->setHeader('Cache-Control', ltrim($directives.', private', ', '));
+        }
     }
 
     private function generateNonce(): string
