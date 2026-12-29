@@ -68,6 +68,17 @@ final class TemplateRendererTest extends TestCase
         $this->assertSame($html, TemplateRenderer::addNonces($this->request, $html, ['csp_script_nonce' => 'abc', 'csp_style_nonce' => 'def']));
     }
 
+    public function testRequestThatKeepsNothingPrintsTheNotifications(): void
+    {
+        $request = \Mockery::mock(RequestInterface::class);
+        $this->flasher->expects('render')->twice()->with('html', ['limit' => 1], ['key' => 'value'])->andReturn('<script></script>');
+
+        $this->assertSame('<script></script>', $this->renderer->render($request, ['limit' => 1], ['key' => 'value']));
+        $this->assertSame('<script></script>', $this->renderer->render($request, ['limit' => 1], ['key' => 'value']));
+        $this->assertFalse(TemplateRenderer::isPrinted($request, '<script></script>'));
+        $this->assertFalse(TemplateRenderer::hasPrintedNotification($request));
+    }
+
     public function testWhatThePageHoldsIsNotAskedAgain(): void
     {
         $this->flasher->expects('render')->with('html', ['limit' => 1], \Mockery::any())->andReturn('{"envelopes":[{"metadata":{"id":"11"}}]}');
