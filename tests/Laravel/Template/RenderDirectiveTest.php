@@ -296,6 +296,16 @@ final class RenderDirectiveTest extends TestCase
         yield 'no nonce' => ['<!--<script>', ''];
     }
 
+    public function testPartOfAPageThatPrintsNothingStaysAsItIs(): void
+    {
+        $headers = ['X-Requested-With' => 'XMLHttpRequest', 'X-PHPFlasher-Script-Nonce' => 'abcdef', 'X-PHPFlasher-Style-Nonce' => 'abcdef'];
+        $response = $this->withHeaders($headers)->visit('<p>Hello</p>', headers: ['Cache-Control' => 'public, max-age=60'] + self::POLICY);
+
+        $this->assertStringNotContainsString('flasher', (string) $response->getContent());
+        $response->assertHeader('Cache-Control', 'max-age=60, public');
+        $response->assertHeader('Content-Security-Policy', "script-src 'self'");
+    }
+
     #[DefineEnvironment('injectNoAsset')]
     public function testNothingIsAddedToAPageWhenAssetsAreNotInjected(): void
     {
