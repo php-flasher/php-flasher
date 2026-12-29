@@ -215,6 +215,25 @@ final class HtmlPresenterTest extends TestCase
         $this->assertStringNotContainsString("const mainScript = ''; alert('xss');", $result);
     }
 
+    public function testRenderEscapesTagsInMessages(): void
+    {
+        $message = '<!--<script>';
+
+        $notification = new Notification();
+        $notification->setMessage($message);
+
+        $envelopes = [new Envelope($notification)];
+        $presenter = new HtmlPresenter();
+
+        // "<!--<script>" would stop the browser from seeing the closing </script> tag
+        $this->assertStringNotContainsString('<!--', $presenter->render(new Response($envelopes, [])));
+
+        // The message itself is unchanged once the JSON is decoded
+        $json = $presenter->render(new Response($envelopes, ['envelopes_only' => true]));
+        $options = json_decode($json, true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertSame($message, $options['envelopes'][0]['message']);
+    }
+
     public function testRenderWithHtmlMetadata(): void
     {
         $notification = new Notification();
