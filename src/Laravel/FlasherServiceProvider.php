@@ -236,18 +236,15 @@ final class FlasherServiceProvider extends PluginServiceProvider
 
     private function registerFlasherMiddleware(): void
     {
-        if (!$this->getConfig('inject_assets')) {
-            return;
-        }
-
         $this->app->singleton(FlasherMiddleware::class, static function (Application $app) {
             $config = $app->make('config');
 
             $flasher = $app->make('flasher');
             $cspHandler = $app->make('flasher.csp_handler');
             $excludedPaths = $config->get('flasher.excluded_paths', []) ?: [];
+            $injectAssets = (bool) $config->get('flasher.inject_assets', true);
 
-            return new FlasherMiddleware(new ResponseExtension($flasher, $cspHandler, $excludedPaths));
+            return new FlasherMiddleware(new ResponseExtension($flasher, $cspHandler, $excludedPaths, $injectAssets));
         });
 
         $this->pushMiddlewareToGroup(FlasherMiddleware::class);
@@ -290,7 +287,6 @@ final class FlasherServiceProvider extends PluginServiceProvider
         $this->app->singleton('flasher.template_renderer', static function (Application $app) {
             return new TemplateRenderer(
                 $app->make('flasher'),
-                $app->make('flasher.csp_handler'),
                 static fn () => app('request'),
                 static fn () => class_exists(LivewireManager::class) && app()->bound('livewire') && app('livewire')->isLivewireRequest(),
             );

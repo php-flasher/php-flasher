@@ -7,10 +7,10 @@ namespace Flasher\Tests\Laravel\Component;
 use Flasher\Laravel\Component\FlasherComponent;
 use Flasher\Laravel\Template\TemplateRenderer;
 use Flasher\Prime\FlasherInterface;
-use Flasher\Prime\Http\Csp\ContentSecurityPolicyHandlerInterface;
 use Illuminate\Container\Container;
 use Illuminate\Http\Request;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+use Mockery\MockInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,28 +21,27 @@ final class FlasherComponentTest extends TestCase
     use MockeryPHPUnitIntegration;
 
     private FlasherComponent $flasherComponent;
+    private MockInterface&FlasherInterface $flasher;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $flasherServiceMock = \Mockery::mock(FlasherInterface::class);
-        $flasherServiceMock->allows('render')
-                           ->andReturns('Your expected result');
+        $this->flasher = \Mockery::mock(FlasherInterface::class);
+        $this->flasher->allows('render')->andReturns('Your expected result')->byDefault();
 
-        $cspHandlerMock = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class);
-        $cspHandlerMock->allows('getNonces')->andReturns([]);
+        Container::getInstance()->instance('flasher.template_renderer', new TemplateRenderer($this->flasher, static fn () => new Request(), static fn () => false));
 
-        Container::getInstance()->instance('flasher.template_renderer', new TemplateRenderer($flasherServiceMock, $cspHandlerMock, static fn () => new Request(), static fn () => false));
-
-        $this->flasherComponent = new FlasherComponent('{"key":"value"}', '{"key":"value"}');
+        $this->flasherComponent = new FlasherComponent('{"key":"criterion"}', '{"key":"context"}');
     }
 
     public function testRender(): void
     {
-        $expectedResult = 'Your expected result';
-        $actualResult = $this->flasherComponent->render()->toHtml();
-        $this->assertSame($expectedResult, $actualResult);
+        $this->flasher->expects('render')
+            ->with('html', ['key' => 'criterion'], \Mockery::on(static fn (array $context): bool => 'context' === $context['key']))
+            ->andReturns('Your expected result');
+
+        $this->assertSame('Your expected result', $this->flasherComponent->render()->toHtml());
     }
 
     public function testRenderWithInvalidJsonCriteriaDoesNotThrow(): void

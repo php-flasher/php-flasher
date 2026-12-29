@@ -49,9 +49,10 @@ final class ResponseManagerTest extends TestCase
         $responseManager = new ResponseManager($resourceManager, $storageManager, $eventDispatcher);
         $scriptTagWithNonce = '';
         $livewireListener = $this->getLivewireListenerScript();
+        $navigateOnce = class_exists(LivewireManager::class) ? ' data-navigate-once' : '';
 
         $response = <<<JAVASCRIPT
-            <script type="text/javascript" class="flasher-js" data-navigate-once>
+            <script type="text/javascript" class="flasher-js"{$navigateOnce}>
                 (function(window, document) {
                     const isObject = (value) => typeof value === 'object' && value !== null;
 
@@ -110,7 +111,6 @@ final class ResponseManagerTest extends TestCase
                         if (window.flasher || !mainScript) {
                             render(options);
                         } else if (existingTag) {
-                            // The script was added by another block or by the page, but has not run yet
                             existingTag.addEventListener('load', () => render(options), { once: true });
                         } else {
                             const tag = document.createElement('script');
@@ -124,14 +124,17 @@ final class ResponseManagerTest extends TestCase
                     };
 
                     const addRenderListener = () => {
-                        // A navigation may replace the scripts of the page, the document and its listeners stay
-                        if (!document.flasherListening) {
-                            document.flasherListening = true;
-                            document.addEventListener('flasher:render', render);
-                            document.addEventListener('turbo:before-cache', () => {
-                                document.querySelectorAll('.fl-wrapper').forEach(el => el.remove());
-                            });
+                        const listening = Symbol.for('flasher.listening');
+
+                        if (document[listening]) {
+                            return;
                         }
+
+                        document[listening] = true;
+                        document.addEventListener('flasher:render', render);
+                        document.addEventListener('turbo:before-cache', () => {
+                            document.querySelectorAll('.fl-wrapper, body script.flasher-js').forEach(el => el.remove());
+                        });
 
                         {$livewireListener}
                     };

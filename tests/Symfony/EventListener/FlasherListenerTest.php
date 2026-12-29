@@ -45,6 +45,14 @@ final class FlasherListenerTest extends TestCase
         $this->flasherListener->onKernelResponse($event);
     }
 
+    public function testFragmentIsLeftToThePage(): void
+    {
+        $this->responseExtensionMock->allows('render')->never();
+
+        $event = new ResponseEvent(\Mockery::mock(HttpKernelInterface::class), new SymfonyRequest(), HttpKernelInterface::SUB_REQUEST, new SymfonyResponse());
+        $this->flasherListener->onKernelResponse($event);
+    }
+
     public function testGetSubscribedEvents(): void
     {
         $expectedEvents = [ResponseEvent::class => ['onKernelResponse', -20]];

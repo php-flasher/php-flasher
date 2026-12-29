@@ -57,6 +57,7 @@ return static function (ContainerConfigurator $container): void {
                         service('flasher'),
                         service('flasher.csp_handler'),
                         param('flasher.excluded_paths'),
+                        param('flasher.inject_assets'),
                     ]),
             ])
             ->tag('kernel.event_subscriber')
@@ -64,7 +65,6 @@ return static function (ContainerConfigurator $container): void {
         ->set('flasher.twig_extension', FlasherTwigExtension::class)
             ->args([
                 service('flasher'),
-                service('flasher.csp_handler'),
                 service('request_stack'),
             ])
             ->tag('twig.extension')

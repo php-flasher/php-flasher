@@ -61,7 +61,6 @@ final class FlasherExtension extends AbstractExtension implements CompilerPassIn
     {
         $this->registerFlasherTranslator($container);
         $this->configureSessionServices($container);
-        $this->configureFlasherListener($container);
     }
 
     /**
@@ -137,15 +136,6 @@ final class FlasherExtension extends AbstractExtension implements CompilerPassIn
             $container->removeDefinition('flasher.storage_bag');
             $container->register('flasher.storage_bag', ArrayBag::class);
         }
-    }
-
-    private function configureFlasherListener(ContainerBuilder $container): void
-    {
-        if ($container->getParameter('flasher.inject_assets')) {
-            return;
-        }
-
-        $container->removeDefinition('flasher.flasher_listener');
     }
 
     /**

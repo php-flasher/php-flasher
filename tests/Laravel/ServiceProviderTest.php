@@ -46,10 +46,9 @@ final class ServiceProviderTest extends TestCase
     }
 
     #[DefineEnvironment('disableInjectAssets')]
-    public function testFlasherMiddlewareDisabled(): void
+    public function testFlasherMiddlewareStaysForThePolicyOfTheTemplates(): void
     {
-        $this->assertFalse($this->app->bound(FlasherMiddleware::class));
-        $this->assertFalse($this->hasMiddleware(FlasherMiddleware::class));
+        $this->assertTrue($this->hasMiddleware(FlasherMiddleware::class));
     }
 
     #[DefineEnvironment('disableFlashBag')]

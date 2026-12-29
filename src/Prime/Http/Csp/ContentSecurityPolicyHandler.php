@@ -36,12 +36,6 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
         $response?->setHeader(self::SCRIPT_NONCE_HEADER, $nonces['csp_script_nonce']);
         $response?->setHeader(self::STYLE_NONCE_HEADER, $nonces['csp_style_nonce']);
 
-        // A template asks before there is a response: the policy must then get the nonces that are in the page
-        if (!$response instanceof ResponseInterface && method_exists($request, 'setHeader')) {
-            $request->setHeader(self::SCRIPT_NONCE_HEADER, $nonces['csp_script_nonce']);
-            $request->setHeader(self::STYLE_NONCE_HEADER, $nonces['csp_style_nonce']);
-        }
-
         return $nonces;
     }
 
@@ -63,26 +57,41 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
             return [];
         }
 
+        // Given to us, they may be for a policy that is not in this response
+        $areGiven = null !== ($this->getHeaderNonces($request) ?? $this->getHeaderNonces($response));
+
         $nonces = $this->getNonces($request, $response);
         $this->cleanHeaders($response);
-        $this->updateCspHeaders($response, $nonces);
 
-        return $nonces;
+        return $this->updateCspHeaders($response, $nonces) || $areGiven ? $nonces : [];
     }
 
     /**
-     * @return array{csp_script_nonce: ?string, csp_style_nonce: ?string}|null
+     * @return array{csp_script_nonce: string, csp_style_nonce: string}|null
      */
     private function getHeaderNonces(RequestInterface|ResponseInterface $object): ?array
     {
-        if ($object->hasHeader(self::SCRIPT_NONCE_HEADER) && $object->hasHeader(self::STYLE_NONCE_HEADER)) {
-            return [
-                'csp_script_nonce' => $object->getHeader(self::SCRIPT_NONCE_HEADER),
-                'csp_style_nonce' => $object->getHeader(self::STYLE_NONCE_HEADER),
-            ];
+        if (!$object->hasHeader(self::SCRIPT_NONCE_HEADER) || !$object->hasHeader(self::STYLE_NONCE_HEADER)) {
+            return null;
         }
 
-        return null;
+        $script = (string) $object->getHeader(self::SCRIPT_NONCE_HEADER);
+        $style = (string) $object->getHeader(self::STYLE_NONCE_HEADER);
+
+        // A visitor can send these headers: only a nonce goes in the page and in its policy
+        if (!$this->isNonce($script) || !$this->isNonce($style)) {
+            return null;
+        }
+
+        return ['csp_script_nonce' => $script, 'csp_style_nonce' => $style];
+    }
+
+    /**
+     * @see https://www.w3.org/TR/CSP3/#grammardef-base64-value
+     */
+    private function isNonce(string $value): bool
+    {
+        return 1 === preg_match('/^[\w+\/-]+={0,2}$/D', $value);
     }
 
     private function cleanHeaders(ResponseInterface $response): void
@@ -99,20 +108,41 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
     }
 
     /**
-     * @param array{csp_script_nonce?: ?string, csp_style_nonce?: ?string} $nonces
+     * @param array{csp_script_nonce: ?string, csp_style_nonce: ?string} $nonces
      *
-     * @return array{csp_script_nonce?: ?string, csp_style_nonce?: ?string}
+     * @return bool Whether a policy needed the nonces
      */
-    private function updateCspHeaders(ResponseInterface $response, array $nonces = []): array
+    private function updateCspHeaders(ResponseInterface $response, array $nonces): bool
     {
-        $nonces = array_replace([
-            'csp_script_nonce' => $this->generateNonce(),
-            'csp_style_nonce' => $this->generateNonce(),
-        ], $nonces);
+        $isUpdated = false;
 
-        $ruleIsSet = false;
+        foreach (['Content-Security-Policy', 'Content-Security-Policy-Report-Only', 'X-Content-Security-Policy'] as $header) {
+            if (!$response->hasHeader($header)) {
+                continue;
+            }
 
-        $headers = $this->getCspHeaders($response);
+            // A header may hold several policies, separated by commas: a page must respect each of them
+            $policies = explode(',', (string) $response->getHeader($header));
+            $updated = array_map(fn (string $policy): string => $this->addNonces($policy, $nonces), $policies);
+
+            if ($updated !== $policies) {
+                $isUpdated = true;
+                $response->setHeader($header, implode(', ', array_map(trim(...), $updated)));
+            }
+        }
+
+        return $isUpdated;
+    }
+
+    /**
+     * @param array{csp_script_nonce: ?string, csp_style_nonce: ?string} $nonces
+     *
+     * @return string The policy, as it was given when it needs no nonce
+     */
+    private function addNonces(string $policy, array $nonces): string
+    {
+        $directives = $this->parseDirectives($policy);
+        $updated = $directives;
 
         $types = [
             'script-src' => 'csp_script_nonce',
@@ -121,59 +151,26 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
             'style-src-elem' => 'csp_style_nonce',
         ];
 
-        foreach ($headers as $header => $directives) {
-            foreach ($types as $type => $tokenName) {
-                if ($this->authorizesInline($directives, $type)) {
-                    continue;
-                }
-                if (!isset($headers[$header][$type])) {
-                    if (null === $fallback = $this->getDirectiveFallback($directives, $type)) {
-                        continue;
-                    }
-
-                    if (['\'none\''] === $fallback) {
-                        // Fallback came from "default-src: 'none'"
-                        // 'none' is invalid if it's not the only expression in the source list, so we leave it out
-                        $fallback = [];
-                    }
-
-                    $headers[$header][$type] = $fallback;
-                }
-                $ruleIsSet = true;
-                if (!\in_array('\'unsafe-inline\'', $headers[$header][$type], true)) {
-                    $headers[$header][$type][] = '\'unsafe-inline\'';
-                }
-                $headers[$header][$type][] = \sprintf('\'nonce-%s\'', $nonces[$tokenName]);
+        foreach ($types as $type => $tokenName) {
+            if ($this->authorizesInline($directives, $type)) {
+                continue;
             }
+
+            if (null === $sources = $directives[$type] ?? $this->getDirectiveFallback($directives, $type)) {
+                continue;
+            }
+
+            // 'none' is invalid if it's not the only expression in the source list, so we leave it out
+            $sources = array_filter($sources, static fn (string $source): bool => '\'none\'' !== strtolower($source));
+
+            if (!\in_array('\'unsafe-inline\'', $sources, true)) {
+                $sources[] = '\'unsafe-inline\'';
+            }
+
+            $updated[$type] = [...$sources, \sprintf('\'nonce-%s\'', $nonces[$tokenName])];
         }
 
-        if (!$ruleIsSet) {
-            return $nonces;
-        }
-
-        foreach ($headers as $header => $directives) {
-            $response->setHeader($header, $this->generateCspHeader($directives));
-        }
-
-        $this->makePrivate($response);
-
-        return $nonces;
-    }
-
-    /**
-     * A nonce is for one response: a shared cache must not send it to the next visitors.
-     */
-    private function makePrivate(ResponseInterface $response): void
-    {
-        if (!$response->hasHeader('Cache-Control')) {
-            return;
-        }
-
-        $directives = preg_replace('/(?:^|,)\s*(?:public|s-maxage\s*=[^,]*)\s*(?=,|$)/i', '', (string) $response->getHeader('Cache-Control'), -1, $count);
-
-        if (0 < $count) {
-            $response->setHeader('Cache-Control', ltrim($directives.', private', ', '));
-        }
+        return $updated === $directives ? $policy : $this->generateCspHeader($updated);
     }
 
     private function generateNonce(): string
@@ -186,26 +183,25 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
      */
     private function generateCspHeader(array $directives): string
     {
-        return array_reduce(array_keys($directives), fn ($res, $name) => ('' !== $res ? $res.'; ' : '').\sprintf('%s %s', $name, implode(' ', $directives[$name])), '');
+        return implode('; ', array_map(static fn (string $name, array $sources): string => implode(' ', [$name, ...$sources]), array_keys($directives), $directives));
     }
 
     /**
      * @return array<string, string[]>
      */
-    private function parseDirectives(?string $header): array
+    private function parseDirectives(string $policy): array
     {
         $directives = [];
 
-        foreach (explode(';', $header ?: '') as $directive) {
-            $directive = trim($directive);
+        foreach (explode(';', $policy) as $directive) {
+            $parts = preg_split('/\s+/', $directive, -1, \PREG_SPLIT_NO_EMPTY) ?: [];
 
-            if ('' === $directive) {
+            if ([] === $parts) {
                 continue;
             }
 
-            $parts = explode(' ', $directive);
-            $name = array_shift($parts);
-            $directives[$name] = $parts;
+            // Browsers read the name in any case, and keep the first of two directives that have the same one
+            $directives[strtolower(array_shift($parts))] ??= $parts;
         }
 
         return $directives;
@@ -258,31 +254,5 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
         }
 
         return $directiveSet['default-src'];
-    }
-
-    /**
-     * @return array{
-     *     Content-Security-Policy?: array<string, string[]>,
-     *     Content-Security-Policy-Report-Only?: array<string, string[]>,
-     *     X-Content-Security-Policy?: array<string, string[]>,
-     * }
-     */
-    private function getCspHeaders(ResponseInterface $response): array
-    {
-        $headers = [];
-
-        if ($response->hasHeader('Content-Security-Policy')) {
-            $headers['Content-Security-Policy'] = $this->parseDirectives($response->getHeader('Content-Security-Policy'));
-        }
-
-        if ($response->hasHeader('Content-Security-Policy-Report-Only')) {
-            $headers['Content-Security-Policy-Report-Only'] = $this->parseDirectives($response->getHeader('Content-Security-Policy-Report-Only'));
-        }
-
-        if ($response->hasHeader('X-Content-Security-Policy')) {
-            $headers['X-Content-Security-Policy'] = $this->parseDirectives($response->getHeader('X-Content-Security-Policy'));
-        }
-
-        return $headers;
     }
 }

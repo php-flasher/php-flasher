@@ -80,15 +80,13 @@ final class FlasherExtensionTest extends MockeryTestCase
     {
         $config = [
             'default' => 'flasher',
-            'inject_assets' => false, // This should lead to the removal of 'flasher.flasher_listener'.
-            'flash_bag' => false, // This should affect session services.
+            'flash_bag' => false,
         ];
 
         $this->extension->load([$config], $this->container);
         $this->extension->process($this->container);
 
-        // Assert that 'flasher.flasher_listener' is removed.
-        $this->assertFalse($this->container->has('flasher.flasher_listener'));
+        $this->assertFalse($this->container->has('flasher.session_listener'));
     }
 
     public function testPluginNameAliasIsSetCorrectly(): void

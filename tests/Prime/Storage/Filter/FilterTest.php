@@ -8,6 +8,7 @@ use Flasher\Prime\Notification\Envelope;
 use Flasher\Prime\Notification\Notification;
 use Flasher\Prime\Stamp\IdStamp;
 use Flasher\Prime\Storage\Filter\Criteria\CriteriaInterface;
+use Flasher\Prime\Storage\Filter\Criteria\ExceptCriteria;
 use Flasher\Prime\Storage\Filter\Filter;
 use Mockery\Adapter\Phpunit\MockeryTestCase;
 
@@ -42,6 +43,16 @@ final class FilterTest extends MockeryTestCase
         $this->filter->addCriteria($criteria);
 
         $this->assertSame($expectedEnvelopes, $this->filter->apply($envelopes));
+    }
+
+    public function testWhatIsLeftIsAList(): void
+    {
+        $first = new Envelope(new Notification(), new IdStamp('1111'));
+        $second = new Envelope(new Notification(), new IdStamp('2222'));
+
+        $this->filter->addCriteria(new ExceptCriteria('1111'));
+
+        $this->assertSame([$second], $this->filter->apply([$first, $second]));
     }
 
     public function testAddCriteria(): void

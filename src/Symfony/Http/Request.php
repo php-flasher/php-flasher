@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Flasher\Symfony\Http;
 
+use Flasher\Prime\Http\RequestAttributesInterface;
 use Flasher\Prime\Http\RequestInterface;
 use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
-final readonly class Request implements RequestInterface
+final readonly class Request implements RequestInterface, RequestAttributesInterface
 {
     public function __construct(private SymfonyRequest $request)
     {
@@ -94,8 +95,13 @@ final readonly class Request implements RequestInterface
         return $this->request->headers->get($key);
     }
 
-    public function setHeader(string $key, string $value): void
+    public function getAttribute(string $name): mixed
     {
-        $this->request->headers->set($key, $value);
+        return $this->request->attributes->get($name);
+    }
+
+    public function setAttribute(string $name, mixed $value): void
+    {
+        $this->request->attributes->set($name, $value);
     }
 }

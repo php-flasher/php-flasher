@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Flasher\Laravel\Http;
 
+use Flasher\Prime\Http\RequestAttributesInterface;
 use Flasher\Prime\Http\RequestInterface;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request as LaravelRequest;
 
-final readonly class Request implements RequestInterface
+final readonly class Request implements RequestInterface, RequestAttributesInterface
 {
     public function __construct(private LaravelRequest $request)
     {
@@ -92,8 +93,13 @@ final readonly class Request implements RequestInterface
         return $this->request->headers->get($key);
     }
 
-    public function setHeader(string $key, string $value): void
+    public function getAttribute(string $name): mixed
     {
-        $this->request->headers->set($key, $value);
+        return $this->request->attributes->get($name);
+    }
+
+    public function setAttribute(string $name, mixed $value): void
+    {
+        $this->request->attributes->set($name, $value);
     }
 }

@@ -18,6 +18,11 @@ final readonly class FlasherListener implements EventSubscriberInterface
 
     public function onKernelResponse(ResponseEvent $event): void
     {
+        // A fragment is a part of the page, that has the notifications and the policy
+        if (!$event->isMainRequest()) {
+            return;
+        }
+
         $request = new Request($event->getRequest());
         $response = new Response($event->getResponse());
 

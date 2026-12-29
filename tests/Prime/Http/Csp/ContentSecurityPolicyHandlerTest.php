@@ -101,44 +101,78 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
         ], $nonces);
     }
 
-    #[DataProvider('cacheControlProvider')]
-    public function testResponseWithANonceIsKeptOutOfSharedCaches(?string $policy, ?string $cacheControl, ?string $expected): void
+    #[DataProvider('policyProvider')]
+    public function testEveryPolicyHasTheNonce(string $policy, string $expected): void
     {
-        $headers = array_filter(['Content-Security-Policy' => $policy, 'Cache-Control' => $cacheControl], is_string(...));
+        $this->nonceGeneratorMock->method('generate')->willReturn('abc');
+        $headers = $this->useHeaders(['Content-Security-Policy' => $policy]);
 
-        $this->responseMock->method('hasHeader')->willReturnCallback(static function (string $name) use (&$headers) {
-            return isset($headers[$name]);
-        });
-        $this->responseMock->method('getHeader')->willReturnCallback(static function (string $name) use (&$headers) {
-            return $headers[$name] ?? null;
-        });
-        $this->responseMock->method('setHeader')->willReturnCallback(static function (string $name, string $value) use (&$headers) {
-            $headers[$name] = $value;
-        });
+        $nonces = $this->cspHandler->updateResponseHeaders($this->requestMock, $this->responseMock);
 
-        $this->cspHandler->updateResponseHeaders($this->requestMock, $this->responseMock);
-
-        $this->assertSame($expected, $headers['Cache-Control'] ?? null);
+        $this->assertSame($expected, $headers['Content-Security-Policy']);
+        $this->assertSame($policy === $expected ? [] : ['csp_script_nonce' => 'abc', 'csp_style_nonce' => 'abc'], $nonces);
     }
 
     /**
-     * @return iterable<string, array{?string, ?string, ?string}>
+     * @return iterable<string, array{string, string}>
      */
-    public static function cacheControlProvider(): iterable
+    public static function policyProvider(): iterable
     {
-        $policy = "script-src 'self'";
+        yield 'one' => ["script-src 'self'", "script-src 'self' 'unsafe-inline' 'nonce-abc'"];
+        yield 'several' => ["script-src 'self', frame-ancestors 'none', style-src 'self'", "script-src 'self' 'unsafe-inline' 'nonce-abc', frame-ancestors 'none', style-src 'self' 'unsafe-inline' 'nonce-abc'"];
+        yield 'a directive given twice, the first one counts' => ["script-src 'self'; script-src *", "script-src 'self' 'unsafe-inline' 'nonce-abc'"];
+        yield 'a directive in capitals' => ["Script-Src  'self'", "script-src 'self' 'unsafe-inline' 'nonce-abc'"];
+        yield 'nothing to add' => ["img-src 'self'; frame-ancestors 'none'", "img-src 'self'; frame-ancestors 'none'"];
+        yield 'inline scripts allowed' => ["script-src 'self' 'unsafe-inline'", "script-src 'self' 'unsafe-inline'"];
+    }
 
-        yield 'public' => [$policy, 'public', 'private'];
-        yield 'public first' => [$policy, 'public, max-age=3600', 'max-age=3600, private'];
-        yield 'public last' => [$policy, 'max-age=3600, public', 'max-age=3600, private'];
-        yield 'both, without spaces' => [$policy, 'max-age=60,Public,S-MaxAge=7200,must-revalidate', 'max-age=60,must-revalidate, private'];
-        yield 'shared age only' => [$policy, 's-maxage=7200', 'private'];
-        yield 'already private' => [$policy, 'max-age=3600, private', 'max-age=3600, private'];
-        yield 'name that starts the same way' => [$policy, 'max-age=60, public-data', 'max-age=60, public-data'];
-        yield 'no cache header' => [$policy, null, null];
-        yield 'no policy' => [null, 'public, max-age=3600', 'public, max-age=3600'];
-        yield 'policy that allows inline scripts' => ["script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'", 'public', 'public'];
-        yield 'policy without scripts and styles' => ["img-src 'self'", 'public', 'public'];
+    #[DataProvider('nonceProvider')]
+    public function testNonceOfAHeaderIsANonce(string $script, string $style, bool $accepted): void
+    {
+        $this->nonceGeneratorMock->method('generate')->willReturn('abc');
+        $this->requestMock->method('hasHeader')->willReturn(true);
+        $this->requestMock->method('getHeader')->willReturnCallback(static fn (string $name): string => 'X-PHPFlasher-Script-Nonce' === $name ? $script : $style);
+
+        $expected = $accepted ? [$script, $style] : ['abc', 'abc'];
+
+        $this->assertSame($expected, array_values($this->cspHandler->getNonces($this->requestMock, $this->responseMock)));
+        // The application adds it to a policy of its own, that this one may not see
+        $this->assertSame($accepted ? $expected : [], array_values($this->cspHandler->updateResponseHeaders($this->requestMock, $this->responseMock)));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, bool}>
+     */
+    public static function nonceProvider(): iterable
+    {
+        yield 'hexadecimal' => ['0af4', 'bc12', true];
+        yield 'base64' => ['aZ09+/8=', 'aZ09-_8==', true];
+        yield 'markup' => ['<!--<script>', 'abc123', false];
+        yield 'quote' => ["a'b", 'abc123', false];
+        yield 'markup in the second one' => ['abc123', '"><b>', false];
+        yield 'end of line' => ["abc\n", 'abc123', false];
+        yield 'empty' => ['', '', false];
+    }
+
+    /**
+     * @param array<string, string> $headers
+     *
+     * @return \ArrayObject<string, string>
+     */
+    private function useHeaders(array $headers): \ArrayObject
+    {
+        $headers = new \ArrayObject($headers);
+
+        $this->responseMock->method('hasHeader')->willReturnCallback(static fn (string $name): bool => isset($headers[$name]));
+        $this->responseMock->method('getHeader')->willReturnCallback(static fn (string $name): ?string => $headers[$name] ?? null);
+        $this->responseMock->method('setHeader')->willReturnCallback(static function (string $name, string $value) use ($headers): void {
+            $headers[$name] = $value;
+        });
+        $this->responseMock->method('removeHeader')->willReturnCallback(static function (string $name) use ($headers): void {
+            unset($headers[$name]);
+        });
+
+        return $headers;
     }
 
     public function testDisableCsp(): void
@@ -209,13 +243,16 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
         $this->responseMock->method('setHeader')->willReturnCallback(function ($headerName, $value) use (&$setHeaders) {
             $setHeaders[$headerName] = $value;
         });
+        $this->responseMock->method('hasHeader')->willReturnCallback(static fn (string $name): bool => 'Content-Security-Policy' === $name);
+        $this->responseMock->method('getHeader')->willReturn("script-src 'self'");
 
         $this->nonceGeneratorMock->method('generate')->willReturnOnConsecutiveCalls('nonce1', 'nonce2', 'nonce3', 'nonce4');
 
         $nonces = $this->cspHandler->updateResponseHeaders($this->requestMock, $this->responseMock);
 
         // Verify that nonces were generated and set as expected
-        $this->assertCount(2, $setHeaders, 'Expected two headers to be set.');
+        $this->assertCount(3, $setHeaders, 'Expected three headers to be set.');
+        $this->assertSame("script-src 'self' 'unsafe-inline' 'nonce-nonce1'", $setHeaders['Content-Security-Policy']);
         $this->assertSame('nonce1', $setHeaders['X-PHPFlasher-Script-Nonce']);
         $this->assertSame('nonce2', $setHeaders['X-PHPFlasher-Style-Nonce']);
 
@@ -515,6 +552,8 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
 
         // Now CSP should be enabled again
         $this->nonceGeneratorMock->method('generate')->willReturn('resetnonce');
+        $this->responseMock->method('hasHeader')->willReturnCallback(static fn (string $name): bool => 'Content-Security-Policy' === $name);
+        $this->responseMock->method('getHeader')->willReturn("script-src 'self'");
 
         $setHeaders = [];
         $this->responseMock->method('setHeader')->willReturnCallback(function ($headerName, $value) use (&$setHeaders) {
@@ -697,7 +736,8 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
         $request2->method('hasHeader')->willReturn(false);
 
         $setHeaders = [];
-        $response2->method('hasHeader')->willReturn(false);
+        $response2->method('hasHeader')->willReturnCallback(static fn (string $name): bool => 'Content-Security-Policy' === $name);
+        $response2->method('getHeader')->willReturn("script-src 'self'");
         $response2->method('setHeader')->willReturnCallback(function ($headerName, $value) use (&$setHeaders) {
             $setHeaders[$headerName] = $value;
         });

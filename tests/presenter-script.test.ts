@@ -7,15 +7,15 @@ const MAIN_SCRIPT = '/vendor/flasher/flasher.min.js'
 const presenter = readFileSync(resolve(__dirname, '../src/Prime/Response/Presenter/HtmlPresenter.php'), 'utf8')
 const [, template] = presenter.match(/<script type="text\/javascript"[^>]*>([\s\S]*?)<\/script>/) as RegExpMatchArray
 
-function runBlock(message: string, options: object = {}, added: object[] = []) {
+function runBlock(message: string, options: object = {}, added: object[] = [], change = (script: string) => script) {
     const script = template
         .replace('{$escapedMainScript}', JSON.stringify(MAIN_SCRIPT))
         .replace('{$jsonOptions}', JSON.stringify({ envelopes: [{ message }], ...options }))
-        .replace('{$replaceMe}', added.map(item => `options.push(${JSON.stringify(item)});`).join('\n'))
+        .replace('{$replaceMe}', added.map((item) => `options.push(${JSON.stringify(item)});`).join('\n'))
         .replace(/\{\$\w+\}/g, '')
 
     // eslint-disable-next-line no-new-func
-    new Function(script)()
+    new Function(change(script))()
 }
 
 function addMainScriptTag() {
@@ -104,5 +104,23 @@ describe('inline script of the HTML presenter', () => {
         document.dispatchEvent(new CustomEvent('flasher:render', { detail: { envelopes: [{ message: 'Third' }] } }))
 
         expect(render).toHaveBeenCalledTimes(1)
+    })
+
+    it('should leave no message in the page that Turbo keeps', () => {
+        ;(window as any).flasher = { render: vi.fn() }
+        document.body.innerHTML = '<main></main><div class="fl-wrapper"></div><script class="flasher-js"></script><script class="mine"></script>'
+        runBlock('First')
+
+        document.dispatchEvent(new Event('turbo:before-cache'))
+
+        expect(document.body.innerHTML).toBe('<main></main><script class="mine"></script>')
+        document.body.innerHTML = ''
+    })
+
+    it('should run when the spaces of the page are removed', () => {
+        const rendered = finishLoading()
+        runBlock('First', {}, [], (script) => script.replace(/\s+/g, ' '))
+
+        expect(rendered()).toEqual(['First'])
     })
 })

@@ -17,7 +17,7 @@ final class Filter implements FilterInterface
     /**
      * @param Envelope[] $envelopes
      *
-     * @return Envelope[]
+     * @return list<Envelope>
      */
     public function apply(array $envelopes): array
     {
@@ -25,7 +25,8 @@ final class Filter implements FilterInterface
             $envelopes = $criteria->apply($envelopes);
         }
 
-        return $envelopes;
+        // With holes in its keys, the JSON of the list would be an object
+        return array_values($envelopes);
     }
 
     public function addCriteria(CriteriaInterface $criteria): void

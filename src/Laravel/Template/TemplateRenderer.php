@@ -6,7 +6,7 @@ namespace Flasher\Laravel\Template;
 
 use Flasher\Laravel\Http\Request;
 use Flasher\Prime\FlasherInterface;
-use Flasher\Prime\Http\Csp\ContentSecurityPolicyHandlerInterface;
+use Flasher\Prime\Http\TemplateRenderer as PrimeTemplateRenderer;
 use Illuminate\Http\Request as LaravelRequest;
 
 /**
@@ -16,16 +16,15 @@ use Illuminate\Http\Request as LaravelRequest;
  */
 final readonly class TemplateRenderer
 {
+    private PrimeTemplateRenderer $renderer;
+
     /**
      * @param \Closure(): LaravelRequest $request
      * @param \Closure(): bool           $isLivewireUpdate
      */
-    public function __construct(
-        private FlasherInterface $flasher,
-        private ContentSecurityPolicyHandlerInterface $cspHandler,
-        private \Closure $request,
-        private \Closure $isLivewireUpdate,
-    ) {
+    public function __construct(FlasherInterface $flasher, private \Closure $request, private \Closure $isLivewireUpdate)
+    {
+        $this->renderer = new PrimeTemplateRenderer($flasher);
     }
 
     /**
@@ -39,8 +38,6 @@ final readonly class TemplateRenderer
             return '';
         }
 
-        $context += $this->cspHandler->getNonces(new Request(($this->request)()));
-
-        return $this->flasher->render('html', $criteria, $context);
+        return $this->renderer->render(new Request(($this->request)()), $criteria, $context);
     }
 }

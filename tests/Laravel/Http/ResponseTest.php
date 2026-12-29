@@ -140,13 +140,11 @@ final class ResponseTest extends TestCase
 
     public function testGetHeader(): void
     {
-        $headerKey = 'X-Custom-Header';
-        $headerValue = 'Value';
-        $this->responseHeaderBagMock->expects()->get($headerKey)->andReturns($headerValue);
+        $response = new Response(new LaravelResponse('', 200, ['X-Custom-Header' => 'Value', 'X-Repeated' => ['first', 'second']]));
 
-        $response = new Response($this->responseMock);
-
-        $this->assertSame($headerValue, $response->getHeader($headerKey));
+        $this->assertSame('Value', $response->getHeader('X-Custom-Header'));
+        $this->assertSame('first, second', $response->getHeader('X-Repeated'));
+        $this->assertNull($response->getHeader('X-Missing'));
     }
 
     public function testSetHeader(): void

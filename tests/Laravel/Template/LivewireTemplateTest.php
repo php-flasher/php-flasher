@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Flasher\Tests\Laravel\Template;
 
 use Flasher\Tests\Laravel\TestCase;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Component;
 use Livewire\Livewire;
@@ -44,6 +46,20 @@ final class LivewireTemplateTest extends TestCase
         $component->call('save')
             ->assertDispatched('flasher:render', static fn (string $event, array $params): bool => ['Saved'] === array_column($params['envelopes'], 'message'))
             ->assertDontSeeHtml('flasher-js');
+    }
+
+    public function testScriptsForLivewireHaveTheNonceOfThePolicy(): void
+    {
+        Route::middleware('web')->get('/page', fn () => response(Blade::render('<html><head></head><body>@flasher_render</body></html>', deleteCachedView: true), 200, ['Content-Security-Policy' => "script-src 'self'"]));
+
+        $response = $this->get('/page')->assertOk();
+
+        $this->assertSame(1, preg_match("/'nonce-([^']+)'/", (string) $response->headers->get('Content-Security-Policy'), $policy));
+        preg_match_all('/<script\b[^>]*class="([^"]+)"[^>]*>/', (string) $response->getContent(), $scripts);
+        $this->assertEqualsCanonicalizing(['flasher-js', 'flasher-theme-livewire-js', 'flasher-noty-livewire-js', 'flasher-notyf-livewire-js', 'flasher-sweetalert-promise-js', 'flasher-toastr-livewire-js'], $scripts[1]);
+        foreach ($scripts[0] as $tag) {
+            $this->assertStringContainsString(" nonce='{$policy[1]}'", $tag);
+        }
     }
 
     /**

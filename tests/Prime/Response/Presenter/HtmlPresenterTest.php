@@ -10,6 +10,8 @@ use Flasher\Prime\Notification\Notification;
 use Flasher\Prime\Response\Presenter\HtmlPresenter;
 use Flasher\Prime\Response\Resource\ResourceManager;
 use Flasher\Prime\Response\Response;
+use Flasher\Prime\Stamp\HtmlStamp;
+use Flasher\Prime\Stamp\IdStamp;
 use Flasher\Prime\Stamp\PluginStamp;
 use Flasher\Prime\Template\TemplateEngineInterface;
 use Livewire\LivewireManager;
@@ -36,9 +38,10 @@ final class HtmlPresenterTest extends TestCase
 
         $scriptTagWithNonce = '';
         $livewireListener = $this->getLivewireListenerScript();
+        $navigateOnce = class_exists(LivewireManager::class) ? ' data-navigate-once' : '';
 
         $response = <<<JAVASCRIPT
-            <script type="text/javascript" class="flasher-js" data-navigate-once>
+            <script type="text/javascript" class="flasher-js"{$navigateOnce}>
                 (function(window, document) {
                     const isObject = (value) => typeof value === 'object' && value !== null;
 
@@ -97,7 +100,6 @@ final class HtmlPresenterTest extends TestCase
                         if (window.flasher || !mainScript) {
                             render(options);
                         } else if (existingTag) {
-                            // The script was added by another block or by the page, but has not run yet
                             existingTag.addEventListener('load', () => render(options), { once: true });
                         } else {
                             const tag = document.createElement('script');
@@ -111,14 +113,17 @@ final class HtmlPresenterTest extends TestCase
                     };
 
                     const addRenderListener = () => {
-                        // A navigation may replace the scripts of the page, the document and its listeners stay
-                        if (!document.flasherListening) {
-                            document.flasherListening = true;
-                            document.addEventListener('flasher:render', render);
-                            document.addEventListener('turbo:before-cache', () => {
-                                document.querySelectorAll('.fl-wrapper').forEach(el => el.remove());
-                            });
+                        const listening = Symbol.for('flasher.listening');
+
+                        if (document[listening]) {
+                            return;
                         }
+
+                        document[listening] = true;
+                        document.addEventListener('flasher:render', render);
+                        document.addEventListener('turbo:before-cache', () => {
+                            document.querySelectorAll('.fl-wrapper, body script.flasher-js').forEach(el => el.remove());
+                        });
 
                         {$livewireListener}
                     };
@@ -275,18 +280,30 @@ final class HtmlPresenterTest extends TestCase
 
     public function testRenderWithHtmlMetadata(): void
     {
-        $notification = new Notification();
-        $notification->setMessage('success message');
-        $notification->setOption('metadata', ['html' => '<div>Custom HTML</div>']);
+        $first = new Notification();
+        $first->setMessage('First');
+        $second = new Notification();
+        $second->setMessage('Second');
+        $envelopes = [
+            new Envelope($first, [new IdStamp('11'), new HtmlStamp('<div>First, by the view</div>')]),
+            new Envelope($second, [new IdStamp('22')]),
+        ];
 
-        $envelope = new Envelope($notification);
+        $html = (new HtmlPresenter())->render(new Response($envelopes, []));
 
-        $presenter = new HtmlPresenter();
-        $response = new Response([$envelope], []);
+        $this->assertStringStartsWith('<div>First, by the view</div>', ltrim($html));
+        $this->assertStringContainsString('<script type="text/javascript" class="flasher-js"', $html);
 
-        $result = $presenter->render($response);
+        $this->assertSame(1, preg_match('/options\.push\((.*)\);/', $html, $matches));
+        /** @var array{envelopes: list<array{message: string}>, rendered: list<array{id: string}>} $options */
+        $options = json_decode($matches[1], true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertSame(['Second'], array_column($options['envelopes'], 'message'));
+        $this->assertSame([['id' => '11']], $options['rendered']);
 
-        $this->assertStringContainsString('<script type="text/javascript" class="flasher-js" data-navigate-once>', $result);
+        // What is added to the script of a template has no place for the HTML: it is given apart
+        $added = json_decode((new HtmlPresenter())->render(new Response($envelopes, ['envelopes_only' => true])), true, 512, \JSON_THROW_ON_ERROR);
+        $this->assertIsArray($added);
+        $this->assertSame('<div>First, by the view</div>', $added['html']);
     }
 
     public function testRenderEmbedsPrefixedMainScriptWhenPublicPathIsConfigured(): void

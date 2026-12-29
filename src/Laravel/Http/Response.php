@@ -79,7 +79,10 @@ final readonly class Response implements ResponseInterface
 
     public function getHeader(string $key): ?string
     {
-        return $this->response->headers->get($key);
+        // Sent several times, a header is a list: a page must respect each of its policies
+        $values = array_filter($this->response->headers->all($key), is_string(...));
+
+        return [] === $values ? null : implode(', ', $values);
     }
 
     public function setHeader(string $key, array|string|null $values): void

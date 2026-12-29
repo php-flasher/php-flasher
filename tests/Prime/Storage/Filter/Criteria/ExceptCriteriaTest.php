@@ -29,7 +29,9 @@ final class ExceptCriteriaTest extends TestCase
 
         $filter = (new FilterFactory())->createFilter(['except' => $identifiers]);
 
-        $this->assertSame($expected, array_keys($filter->apply($envelopes)));
+        $names = array_map(static fn (Envelope $envelope): mixed => array_search($envelope, $envelopes, true), $filter->apply($envelopes));
+
+        $this->assertSame($expected, $names);
     }
 
     /**

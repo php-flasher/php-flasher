@@ -50,6 +50,8 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'hasHeader' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
             'setContent' => \Mockery::on(function ($content) use ($htmlResponse) {
                 $expectedContent = 'before content '.$htmlResponse."\n".' after content';
@@ -188,6 +190,8 @@ final class ResponseExtensionTest extends TestCase
             'isRedirection' => false,
             'isAttachment' => false,
             'isJson' => false,
+            'hasHeader' => false,
+            'removeHeader' => null,
             'getContent' => $contentBefore,
             'setContent' => \Mockery::any(),
         ]);
@@ -241,7 +245,15 @@ final class ResponseExtensionTest extends TestCase
     {
         $flasher = \Mockery::mock(FlasherInterface::class);
         $cspHandler = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class);
-        $response = \Mockery::mock(ResponseInterface::class);
+        $response = \Mockery::mock(ResponseInterface::class, [
+            'isHtml' => true,
+            'isSuccessful' => true,
+            'isRedirection' => false,
+            'isAttachment' => false,
+            'isJson' => false,
+            'getContent' => '<body></body>',
+        ]);
+        $response->allows('setContent')->never();
 
         // Create a concrete request class with getUri method for method_exists to work
         $request = new class implements RequestInterface {
@@ -822,6 +834,78 @@ final class ResponseExtensionTest extends TestCase
         yield 'escaped identifier' => ['options.push({"envelopes":[{"metadata":{"id":"a\/b\"c\u003C"}}]});'.$end, ['except' => ['a/b"c<']]];
         yield 'identifier in the text of a message' => ['options.push({"envelopes":[{"message":"\"id\":\"11\""}]});'.$end, []];
         yield 'identifier of another script' => ['<script>var user = {"id":"11"}</script></body>', []];
+    }
+
+    /**
+     * @param array{csp_script_nonce?: string, csp_style_nonce?: string} $nonces
+     */
+    #[DataProvider('cacheControlProvider')]
+    public function testPageOfOneVisitorIsKeptByNoSharedCache(array $nonces, string $html, ?string $cacheControl, ?string $expected): void
+    {
+        $flasher = \Mockery::mock(FlasherInterface::class, ['render' => $html]);
+        $cspHandler = \Mockery::mock(ContentSecurityPolicyHandlerInterface::class, ['updateResponseHeaders' => $nonces]);
+        $request = \Mockery::mock(RequestInterface::class, ['isXmlHttpRequest' => false, 'isHtmlRequestFormat' => true]);
+
+        $headers = array_filter(['Cache-Control' => $cacheControl, 'ETag' => '"page"', 'Last-Modified' => 'Tue, 29 Dec 2026 10:00:00 GMT'], is_string(...));
+        $response = \Mockery::mock(ResponseInterface::class, [
+            'isSuccessful' => true,
+            'isHtml' => true,
+            'isRedirection' => false,
+            'isAttachment' => false,
+            'isJson' => false,
+            'getContent' => '<body></body>',
+        ]);
+        $response->allows('setContent');
+        $response->allows('hasHeader')->andReturnUsing(static function (string $name) use (&$headers) {
+            return isset($headers[$name]);
+        });
+        $response->allows('getHeader')->andReturnUsing(static function (string $name) use (&$headers) {
+            return $headers[$name] ?? null;
+        });
+        $response->allows('setHeader')->andReturnUsing(static function (string $name, string $value) use (&$headers) {
+            $headers[$name] = $value;
+        });
+        $response->allows('removeHeader')->andReturnUsing(static function (string $name) use (&$headers) {
+            unset($headers[$name]);
+        });
+
+        (new ResponseExtension($flasher, $cspHandler))->render($request, $response);
+
+        $this->assertSame($expected, $headers['Cache-Control'] ?? null);
+
+        $isForOneVisitor = [] !== $nonces || str_contains($html, 'Saved');
+        $this->assertSame(!$isForOneVisitor, isset($headers['ETag']));
+        $this->assertSame(!$isForOneVisitor, isset($headers['Last-Modified']));
+    }
+
+    /**
+     * @return iterable<string, array{array{csp_script_nonce?: string, csp_style_nonce?: string}, string, ?string, ?string}>
+     */
+    public static function cacheControlProvider(): iterable
+    {
+        $nonces = ['csp_script_nonce' => 'abc', 'csp_style_nonce' => 'def'];
+        $empty = 'options.push({"envelopes":[],"scripts":[]});';
+        $message = 'options.push({"envelopes":[{"message":"Saved"}],"scripts":[]});';
+        $view = '<p>Saved</p>options.push({"envelopes":[],"scripts":[],"rendered":[{"id":"11"}]});';
+
+        yield 'nothing for this visitor' => [[], $empty, 'public, max-age=60, s-maxage=600', 'public, max-age=60, s-maxage=600'];
+
+        yield 'nonce, public' => [$nonces, $empty, 'public', 'private'];
+        yield 'nonce, public first' => [$nonces, $empty, 'public, max-age=3600', 'max-age=3600, private'];
+        yield 'nonce, public last' => [$nonces, $empty, 'max-age=3600, public', 'max-age=3600, private'];
+        yield 'nonce, both, without spaces' => [$nonces, $empty, 'max-age=60,Public,S-MaxAge=7200,must-revalidate', 'max-age=60, must-revalidate, private'];
+        yield 'nonce, shared age only' => [$nonces, $empty, 's-maxage=7200', 'private'];
+        yield 'nonce, already private' => [$nonces, $empty, 'max-age=3600, private', 'max-age=3600, private'];
+        yield 'nonce, name that starts the same way' => [$nonces, $empty, 'max-age=60, public-data', 'max-age=60, public-data, private'];
+        yield 'nonce, names in quotes' => [$nonces, $empty, 'private="a, public, b", public', 'private="a, public, b", private'];
+        yield 'nonce, no cache header' => [$nonces, $empty, null, null];
+
+        yield 'message, public' => [[], $message, 'public, max-age=60', 'no-cache, private'];
+        yield 'message, kept by the browser' => [[], $message, 'private, max-age=60', 'private, no-cache'];
+        yield 'message, kept by nobody' => [[], $message, 'no-store, private', 'no-store, private'];
+        yield 'message, default of the frameworks' => [[], $message, 'no-cache, private', 'no-cache, private'];
+        yield 'message, no cache header' => [[], $message, null, null];
+        yield 'message, printed by a view' => [[], $view, 'public', 'no-cache, private'];
     }
 
     public function testRenderWithFlasherReplaceMePlaceholder(): void

@@ -21,7 +21,7 @@ final class HtmlPresenter implements PresenterInterface
         /** @var array{csp_script_nonce?: ?string, envelopes_only?: bool} $context */
         $context = $response->getContext();
 
-        /** @var array{envelopes: array<int, array{metadata: array{html?: string}}>} $options */
+        /** @var array{envelopes: array<int, array{metadata: array{html?: string, id?: string}}>, rendered?: list<array{id: string}>, html?: string} $options */
         $options = $response->toArray();
         $html = '';
 
@@ -29,32 +29,41 @@ final class HtmlPresenter implements PresenterInterface
             if (isset($envelope['metadata']['html'])) {
                 $html .= $envelope['metadata']['html'];
                 unset($options['envelopes'][$index]);
+
+                // The page says what it shows, so that nothing is printed in it twice
+                if (isset($envelope['metadata']['id'])) {
+                    $options['rendered'][] = ['id' => $envelope['metadata']['id']];
+                }
             }
         }
 
         $options['envelopes'] = array_values($options['envelopes']);
-        // Escape < and > so a message cannot break out of the inline script (e.g. "<!--<script>")
-        $jsonOptions = json_encode($options, \JSON_THROW_ON_ERROR | \JSON_HEX_TAG);
 
         if ($context['envelopes_only'] ?? false) {
-            return $jsonOptions;
+            if ('' !== $html) {
+                $options['html'] = $html;
+            }
+
+            return $this->encode($options);
         }
 
+        $jsonOptions = $this->encode($options);
         $nonce = $context['csp_script_nonce'] ?? null;
 
-        $mainScript = $response->getMainScript();
-        // Escape mainScript for JavaScript string context (prevent XSS)
-        $escapedMainScript = json_encode($mainScript, \JSON_THROW_ON_ERROR);
+        $escapedMainScript = $this->encode($response->getMainScript());
         $replaceMe = self::FLASHER_REPLACE_ME;
         // Escape nonce for HTML attribute context (prevent XSS)
         $escapedNonceHtml = $nonce ? htmlspecialchars($nonce, \ENT_QUOTES | \ENT_HTML5, 'UTF-8') : '';
         $nonceAttribute = $nonce ? " nonce='{$escapedNonceHtml}'" : '';
-        // Escape nonce for JavaScript string context (prevent XSS)
-        $escapedNonceJs = $nonce ? json_encode($nonce, \JSON_THROW_ON_ERROR) : '""';
-        $scriptTagWithNonce = $nonce ? "tag.setAttribute('nonce', {$escapedNonceJs});" : '';
+        $scriptTagWithNonce = $nonce ? "tag.setAttribute('nonce', {$this->encode($nonce)});" : '';
         $livewireListener = $this->getLivewireListenerScript();
         // When Livewire puts a page back, it runs the scripts of the body again but the ones marked this way
         $navigateOnce = '' !== $livewireListener ? ' data-navigate-once' : '';
+
+        // The script holds no line comment: some applications remove the ends of line of their pages.
+        // - The tag of the main script may be there already, from another block or from the page, and not have run yet.
+        // - A navigation may replace the scripts of the page: the document stays, with its listeners.
+        // - Turbo keeps the page it leaves, and runs the scripts of its body again when the visitor comes back.
 
         return $html.<<<JAVASCRIPT
             <script type="text/javascript" class="flasher-js"{$nonceAttribute}{$navigateOnce}>
@@ -116,7 +125,6 @@ final class HtmlPresenter implements PresenterInterface
                         if (window.flasher || !mainScript) {
                             render(options);
                         } else if (existingTag) {
-                            // The script was added by another block or by the page, but has not run yet
                             existingTag.addEventListener('load', () => render(options), { once: true });
                         } else {
                             const tag = document.createElement('script');
@@ -130,14 +138,17 @@ final class HtmlPresenter implements PresenterInterface
                     };
 
                     const addRenderListener = () => {
-                        // A navigation may replace the scripts of the page, the document and its listeners stay
-                        if (!document.flasherListening) {
-                            document.flasherListening = true;
-                            document.addEventListener('flasher:render', render);
-                            document.addEventListener('turbo:before-cache', () => {
-                                document.querySelectorAll('.fl-wrapper').forEach(el => el.remove());
-                            });
+                        const listening = Symbol.for('flasher.listening');
+
+                        if (document[listening]) {
+                            return;
                         }
+
+                        document[listening] = true;
+                        document.addEventListener('flasher:render', render);
+                        document.addEventListener('turbo:before-cache', () => {
+                            document.querySelectorAll('.fl-wrapper, body script.flasher-js').forEach(el => el.remove());
+                        });
 
                         {$livewireListener}
                     };
@@ -150,6 +161,16 @@ final class HtmlPresenter implements PresenterInterface
                 })(window, document);
             </script>
         JAVASCRIPT;
+    }
+
+    /**
+     * Without "<" and ">", a value cannot break out of the inline script (e.g. "<!--<script>").
+     *
+     * @throws \JsonException
+     */
+    private function encode(mixed $value): string
+    {
+        return json_encode($value, \JSON_THROW_ON_ERROR | \JSON_HEX_TAG);
     }
 
     private function getLivewireListenerScript(): string
