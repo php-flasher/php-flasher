@@ -3,6 +3,11 @@
     "version": "2.6.4",
     "type": "module",
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/php-flasher/php-flasher.git",
+        "directory": "src/Noty/Prime/Resources"
+    },
     "main": "dist/flasher-noty.cjs.js",
     "module": "dist/flasher-noty.esm.js",
     "browser": "dist/flasher-noty.umd.js",

@@ -3,6 +3,11 @@
     "version": "2.6.4",
     "type": "module",
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/php-flasher/php-flasher.git",
+        "directory": "src/SweetAlert/Prime/Resources"
+    },
     "main": "dist/flasher-sweetalert.cjs.js",
     "module": "dist/flasher-sweetalert.esm.js",
     "browser": "dist/flasher-sweetalert.umd.js",

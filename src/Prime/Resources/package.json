@@ -3,6 +3,11 @@
     "version": "2.6.4",
     "type": "module",
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/php-flasher/php-flasher.git",
+        "directory": "src/Prime/Resources"
+    },
     "main": "dist/flasher.cjs.js",
     "module": "dist/flasher.esm.js",
     "browser": "dist/flasher.umd.js",
