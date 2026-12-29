@@ -81,8 +81,8 @@ sweetalert()
 |--------|------|---------|-------------|
 | `toast` | bool | `false` | Enable toast mode (corner notification) |
 | `position` | string | `center` | Dialog position on screen |
-| `timer` | int | `null` | Auto-close delay in ms |
-| `timerProgressBar` | bool | `false` | Show progress bar for timer |
+| `timer` | int | `10000` | Auto-close delay in ms |
+| `timerProgressBar` | bool | `true` | Show progress bar for timer |
 | `showConfirmButton` | bool | `true` | Show confirm button |
 | `showDenyButton` | bool | `false` | Show deny button |
 | `showCancelButton` | bool | `false` | Show cancel button |

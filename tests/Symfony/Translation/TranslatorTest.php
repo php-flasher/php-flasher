@@ -111,6 +111,15 @@ final class TranslatorTest extends TestCase
 
     public function testGetLocaleWithoutGetLocaleMethodUsesLocaleClass(): void
     {
+        // symfony/translation-contracts 3 declares getLocale() on the interface, so only
+        // version 2 allows a translator without it. Declaring one with version 3 is fatal.
+        $contract = new \ReflectionClass(SymfonyTranslatorInterface::class);
+        if ($contract->hasMethod('getLocale')) {
+            $this->assertTrue($contract->getMethod('getLocale')->isAbstract());
+
+            return;
+        }
+
         // Create a translator mock that doesn't have getLocale method
         $symfonyTranslatorMock = new class implements SymfonyTranslatorInterface {
             public function trans(string $id, array $parameters = [], ?string $domain = null, ?string $locale = null): string

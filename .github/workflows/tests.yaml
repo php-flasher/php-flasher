@@ -21,7 +21,7 @@ jobs:
             -   name: 🔧 Setup Node.js
                 uses: actions/setup-node@v4
                 with:
-                    node-version: '20.x'
+                    node-version: '24.x'
                     cache: 'npm'
 
             -   name: 📦 Install Dependencies
@@ -111,7 +111,7 @@ jobs:
                     composer update --prefer-lowest -W --no-interaction --prefer-dist --optimize-autoloader
 
             -   name: ✅ Execute tests
-                run: vendor/bin/phpunit --testsuite prime
+                run: vendor/bin/phpunit --testsuite prime --no-coverage
 
     symfony-test:
         runs-on: ubuntu-latest
@@ -152,6 +152,8 @@ jobs:
                 run: |
                     sed -i '/"require": {/,/},/d; /"require-dev": {/,/},/d' composer.json
                     composer config --global allow-plugins true
+                    # The matrix installs old versions on purpose, including ones with known advisories
+                    composer config policy.advisories.block false
                     composer config extra.symfony.require "${{ matrix.symfony }}"
 
                     if [[ "${{ matrix.symfony }}" == *"-dev"* ]]; then
@@ -171,7 +173,7 @@ jobs:
                     fi
 
             -   name: ✅ Execute tests
-                run: vendor/bin/phpunit --testsuite symfony
+                run: vendor/bin/phpunit --testsuite symfony --no-coverage
 
     laravel-test:
         runs-on: ubuntu-latest
@@ -212,6 +214,8 @@ jobs:
                 run: |
                     sed -i '/\"require\": {/,/},/d; /\"require-dev\": {/,/},/d' composer.json
                     composer config --global allow-plugins true
+                    # The matrix installs old versions on purpose, including ones with known advisories
+                    composer config policy.advisories.block false
 
                     if [[ "${{ matrix.laravel }}" == *"-dev"* ]]; then
                         echo "Setting minimum-stability to dev for ${{ matrix.laravel }}"
@@ -219,7 +223,7 @@ jobs:
                         composer config prefer-stable true
                     fi
 
-                    composer require "laravel/framework:${{ matrix.laravel }}" "phpunit/phpunit:${{ matrix.phpunit }}" "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-update
+                    composer require "laravel/framework:${{ matrix.laravel }}" "phpunit/phpunit:${{ matrix.phpunit }}" "orchestra/testbench:${{ matrix.testbench }}" "livewire/livewire:^3.0" --no-interaction --no-update
 
                     if [[ "${{ matrix.laravel }}" == *"-dev"* ]]; then
                         echo "Running composer update (latest dependencies)"
@@ -230,4 +234,4 @@ jobs:
                     fi
 
             -   name: ✅ Execute tests
-                run: vendor/bin/phpunit --testsuite laravel
+                run: vendor/bin/phpunit --testsuite laravel --no-coverage

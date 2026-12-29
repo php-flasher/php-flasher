@@ -63,7 +63,7 @@ notyf()->info('Loading...', ['ripple' => true]);
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `duration` | int | `5000` | Auto-dismiss delay in ms (0 = sticky) |
+| `duration` | int | `10000` | Auto-dismiss delay in ms (0 = sticky) |
 | `dismissible` | bool | `false` | Show close button |
 | `ripple` | bool | `true` | Enable ripple animation |
 | `position.x` | string | `right` | Horizontal position (`left`, `center`, `right`) |
