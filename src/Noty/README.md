@@ -62,7 +62,7 @@ noty()->info('Processing...', ['progressBar' => true]);
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `layout` | string | `topRight` | Notification position |
-| `timeout` | int/bool | `5000` | Auto-dismiss delay in ms (`false` = sticky) |
+| `timeout` | int/bool | `10000` | Auto-dismiss delay in ms (`false` = sticky) |
 | `progressBar` | bool | `true` | Show countdown progress bar |
 | `closeWith` | array | `['click']` | How to close (`click`, `button`) |
 | `animation.open` | string | `null` | Opening animation class |

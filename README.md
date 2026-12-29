@@ -278,6 +278,8 @@ flasher:
 > ```php
 > flash()->option('escapeHtml', true)->success("Welcome, {$user->name}!");
 > ```
+>
+> `escapeHtml` works with the built-in themes and Toastr. Noty and Notyf ignore it and always render HTML, so escape user input yourself with `htmlspecialchars()` (or `e()` in Laravel). SweetAlert shows the message as plain text.
 
 ---
 

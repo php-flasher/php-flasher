@@ -61,10 +61,10 @@ toastr()->success('Saved!', ['preventDuplicates' => true]);
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `positionClass` | string | `toast-top-right` | Notification position |
-| `timeOut` | int | `5000` | Auto-dismiss delay in ms (0 = sticky) |
+| `timeOut` | int | `10000` | Auto-dismiss delay in ms (0 = sticky) |
 | `extendedTimeOut` | int | `1000` | Time after hover before dismiss |
 | `progressBar` | bool | `true` | Show countdown progress bar |
-| `closeButton` | bool | `true` | Show close button |
+| `closeButton` | bool | `false` | Show close button |
 | `newestOnTop` | bool | `true` | Stack order for multiple toasts |
 | `preventDuplicates` | bool | `false` | Prevent duplicate messages |
 | `tapToDismiss` | bool | `true` | Click toast to dismiss |
