@@ -154,7 +154,7 @@ export default class Flasher extends AbstractPlugin {
         }
 
         const functionRegex = /^function\s*(\w*)\s*\(([^)]*)\)\s*\{([\s\S]*)\}$/
-        const arrowFunctionRegex = /^\s*(\(([^)]*)\)|[^=]+)\s*=>\s*([\s\S]+)$/
+        const arrowFunctionRegex = /^\s*(?:async\b\s*)?(\(([^)]*)\)|[a-z_$][\w$]*)\s*=>\s*([\s\S]+)$/i
 
         const functionMatch = func.match(functionRegex)
         const arrowMatch = func.match(arrowFunctionRegex)
@@ -172,7 +172,8 @@ export default class Flasher extends AbstractPlugin {
             body = functionMatch[3].trim()
         } else {
             // Arrow function: may need to wrap expression body with return
-            args = arrowMatch![2]?.split(',').map((arg) => arg.trim()).filter(Boolean) ?? []
+            // Group 2 is only set when the parameters are in parentheses
+            args = (arrowMatch![2] ?? arrowMatch![1]).split(',').map((arg) => arg.trim()).filter(Boolean)
             body = arrowMatch![3].trim()
 
             // Arrow functions with a single expression need return added

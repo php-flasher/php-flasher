@@ -475,12 +475,12 @@ class Flasher extends AbstractPlugin {
         return resolved;
     }
     resolveFunction(func) {
-        var _a, _b, _c, _d;
+        var _a, _b, _c;
         if (typeof func !== 'string') {
             return func;
         }
         const functionRegex = /^function\s*(\w*)\s*\(([^)]*)\)\s*\{([\s\S]*)\}$/;
-        const arrowFunctionRegex = /^\s*(\(([^)]*)\)|[^=]+)\s*=>\s*([\s\S]+)$/;
+        const arrowFunctionRegex = /^\s*(?:async\b\s*)?(\(([^)]*)\)|[a-z_$][\w$]*)\s*=>\s*([\s\S]+)$/i;
         const functionMatch = func.match(functionRegex);
         const arrowMatch = func.match(arrowFunctionRegex);
         if (!functionMatch && !arrowMatch) {
@@ -493,7 +493,7 @@ class Flasher extends AbstractPlugin {
             body = functionMatch[3].trim();
         }
         else {
-            args = (_d = (_c = arrowMatch[2]) === null || _c === void 0 ? void 0 : _c.split(',').map((arg) => arg.trim()).filter(Boolean)) !== null && _d !== void 0 ? _d : [];
+            args = ((_c = arrowMatch[2]) !== null && _c !== void 0 ? _c : arrowMatch[1]).split(',').map((arg) => arg.trim()).filter(Boolean);
             body = arrowMatch[3].trim();
             if (!body.startsWith('{')) {
                 body = `return ${body};`;
