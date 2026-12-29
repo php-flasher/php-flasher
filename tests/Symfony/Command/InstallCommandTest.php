@@ -13,16 +13,28 @@ use Symfony\Component\HttpKernel\Kernel;
 
 final class InstallCommandTest extends MockeryTestCase
 {
+    private FlasherKernel $kernel;
+
     private CommandTester $commandTester;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $kernel = new FlasherKernel();
-        $kernel->boot();
+        $this->kernel = new FlasherKernel();
+        $this->kernel->boot();
 
-        $this->configureCommandTester($kernel);
+        $this->configureCommandTester($this->kernel);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->kernel->shutdown();
+
+        // Symfony registers an exception handler when a debug kernel boots
+        restore_exception_handler();
+
+        parent::tearDown();
     }
 
     public function testExecute(): void

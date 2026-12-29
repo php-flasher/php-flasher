@@ -43,6 +43,11 @@ final class FlasherSymfonyBundleTest extends TestCase
         $this->assertInstanceOf(\Flasher\Notyf\Prime\NotyfInterface::class, $container->get('flasher.notyf'));
         $this->assertInstanceOf(\Flasher\SweetAlert\Prime\SweetAlertInterface::class, $container->get('flasher.sweetalert'));
         $this->assertInstanceOf(\Flasher\Toastr\Prime\ToastrInterface::class, $container->get('flasher.toastr'));
+
+        $kernel->shutdown();
+
+        // Symfony registers an exception handler when a debug kernel boots
+        restore_exception_handler();
     }
 
     public function testBuild(): void

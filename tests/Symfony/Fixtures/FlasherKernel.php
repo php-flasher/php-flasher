@@ -11,12 +11,17 @@ use Symfony\Component\HttpKernel\Kernel;
 
 final class FlasherKernel extends Kernel
 {
+    /** The folder of this kernel: another run may share the temporary one */
+    private readonly string $folder;
+
     /**
      * @param array<array-key, array<string, mixed>> $configs    what each configuration file of the application says of PHPFlasher
      * @param bool                                   $components whether the application has the components of Symfony UX
      */
     public function __construct(string $environment = 'test', bool $debug = true, private readonly array $configs = [], private readonly bool $components = false)
     {
+        $this->folder = sys_get_temp_dir().'/flasher'.bin2hex(random_bytes(8));
+
         parent::__construct($environment, $debug);
     }
 
@@ -27,7 +32,7 @@ final class FlasherKernel extends Kernel
         parent::shutdown();
 
         if ($isBooted) {
-            (new Filesystem())->remove([$this->getCacheDir(), $this->getLogDir()]);
+            (new Filesystem())->remove($this->folder);
         }
     }
 
@@ -88,11 +93,11 @@ final class FlasherKernel extends Kernel
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir().'/cache'.spl_object_hash($this).md5(serialize([$this->configs, $this->components]));
+        return $this->folder.'/cache';
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir().'/logs'.spl_object_hash($this);
+        return $this->folder.'/logs';
     }
 }
