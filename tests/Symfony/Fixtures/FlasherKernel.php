@@ -102,4 +102,12 @@ final class FlasherKernel extends Kernel
     {
         return $this->folder.'/logs';
     }
+
+    /**
+     * Two kernels that have the same configuration would share the first class, that reads its files in a removed folder.
+     */
+    protected function getContainerClass(): string
+    {
+        return parent::getContainerClass().'_'.basename($this->folder);
+    }
 }
