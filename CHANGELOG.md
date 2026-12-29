@@ -12,7 +12,7 @@
 * fix [Flasher] Add the notifications to the page itself, and to the script printed by its template. A page that holds `</head>` in a script or in a comment was broken.
 * fix [Flasher] Show a notification on the page of a refused form, sent with the status 422. It waited for the next page.
 * fix [Flasher] Keep a notification for the next page when Turbo loads a frame. It was lost. When your template prints the notifications, see [Hotwire / Turbo Drive](https://php-flasher.io/installation/#hotwire--turbo-drive).
-* fix [Flasher] Show a message that is not valid UTF-8. The page failed and its notifications were lost.
+* fix [Flasher] Show a message that is not valid UTF-8. The page, or the Livewire update, failed and its notifications were lost.
 * fix [Flasher] Remove the `Content-Length` header when a notification is added to the page. The end of the page was cut.
 * fix [Flasher] Keep each Content Security Policy of a response that has several.
 * fix [Flasher] Ignore the nonce headers of a request when their value is not a nonce.
@@ -21,6 +21,11 @@
 * fix [Symfony] Use the `criteria`, `presenter` and `context` of the `flasher` component. They were ignored.
 * fix [Symfony] Leave the notifications to the next page when the profiler is opened on a site in a folder. The profiler showed them.
 * fix [Symfony] Replace the parameters of a message that has no translation.
+* fix [Symfony] Replace `:name` with the parameter `name` in a message that has a translation.
+* fix [Symfony] Forget the notifications added without a session once the response is sent, with FrankenPHP, Swoole or RoadRunner.
+* fix [Symfony] Handle the Content Security Policy of the page that follows a page that disabled it, with the same servers.
+* fix [Symfony] Show the notifications added in a sub-request that has no session.
+* fix [Symfony] Accept `public_path: ~` and `flash_bag: ~`: they stand for the default value.
 * fix [Flasher] Show a notification that has a `view` when it is added after the template is rendered. It was lost.
 * fix [Flasher] Show a notification of several hops once on each page. A page that prints the notifications in its template, or in two places, showed it twice.
 * fix [Flasher] Keep the default presets (`created`, `updated`, `saved` and `deleted`) when the application defines its own, and what it does not define in one of them.
@@ -28,10 +33,13 @@
 * fix [Laravel] Show no notification a second time on the back button with `wire:navigate`.
 * fix [Laravel] Run the action of a notification once in a Livewire component after a visit with `wire:navigate`. It ran once per page visited when the pages print the notifications in their body.
 * fix [Laravel] Drop a stored notification that cannot be read. Each page of the visitor failed until the end of the session.
-* fix [Laravel] Run the action of a notification only in the Livewire component that sent it. It ran in all the components of the page that have the same name.
+* fix [Laravel] Run the action of a notification only in the Livewire component whose update brought it. It ran in all the components of the page that have the same name.
+* fix [Laravel] Keep a notification for the next page when a Livewire component redirects while another one is updated. It was lost.
 * fix [Laravel] Give the scripts for Livewire the nonce of the Content Security Policy.
 * fix [Laravel] Install the package in an application that has no `web` middleware group.
 * fix [Flasher] Show no notification a second time on the back button with Turbo.
+* fix [Flasher] Count in a `limit` the notifications that are shown, and not the ones the page already holds.
+* fix [Notyf] Show the notifications after a navigation with Turbo or with `wire:navigate`. Nothing was shown once the first page had shown one.
 
 ## [v2.6.5](https://github.com/php-flasher/php-flasher/compare/v2.6.4...v2.6.5) - 2026-12-29
 

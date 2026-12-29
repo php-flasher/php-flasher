@@ -663,7 +663,8 @@ flash()->success('Welcome back!');
 PHPFlasher uses Symfony's `kernel.reset` mechanism to automatically reset state between requests. The following services are registered with the `kernel.reset` tag:
 
 - `flasher.notification_logger_listener` - Resets the notification tracking
-- `flasher.worker_listener` - Resets fallback session storage
+- `flasher.storage_bag` - Forgets the notifications added without a session
+- `flasher.csp_handler` - Handles the Content Security Policy again after a page that disabled it
 
 No additional configuration is required. Just install PHPFlasher as usual and it will work correctly in worker mode.
 
