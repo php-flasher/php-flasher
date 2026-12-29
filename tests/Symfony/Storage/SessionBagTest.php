@@ -11,11 +11,14 @@ use Flasher\Symfony\Storage\FallbackSessionInterface;
 use Flasher\Symfony\Storage\SessionBag;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\ParameterBag;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 
 final class SessionBagTest extends TestCase
 {
@@ -52,6 +55,31 @@ final class SessionBagTest extends TestCase
         $result = $this->sessionBag->get();
 
         $this->assertInstanceOf(Envelope::class, $result[0]);
+    }
+
+    #[DataProvider('requestProvider')]
+    public function testOnlyASessionThatMayHoldAMessageIsOpened(SymfonyRequest $request, bool $opened): void
+    {
+        $session = new Session(new MockArraySessionStorage());
+        $request->setSession($session);
+
+        $requestStack = new RequestStack();
+        $requestStack->push($request);
+
+        $this->assertSame([], (new SessionBag($requestStack))->get());
+        $this->assertSame($opened, $session->isStarted());
+    }
+
+    /**
+     * @return iterable<string, array{SymfonyRequest, bool}>
+     */
+    public static function requestProvider(): iterable
+    {
+        yield 'new visitor' => [SymfonyRequest::create('/?page=2', cookies: ['theme' => 'dark']), false];
+        yield 'identifier in the cookie' => [SymfonyRequest::create('/', cookies: ['MOCKSESSID' => 'abc']), true];
+        // PHP reads them there when session.use_only_cookies is off
+        yield 'identifier in the address' => [SymfonyRequest::create('/?MOCKSESSID=abc'), true];
+        yield 'identifier in the form' => [SymfonyRequest::create('/', 'POST', ['MOCKSESSID' => 'abc']), true];
     }
 
     public function testSet(): void

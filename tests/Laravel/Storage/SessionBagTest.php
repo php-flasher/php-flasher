@@ -260,12 +260,14 @@ final class SessionBagTest extends TestCase
     public function testGetSkipsCorruptedArrayData(): void
     {
         $sessionMock = \Mockery::mock(Store::class);
-        $sessionMock->expects()->isStarted()->andReturns(true);
+        $sessionMock->allows()->isStarted()->andReturns(true);
         $sessionMock->expects()->get(SessionBag::ENVELOPES_NAMESPACE, [])->andReturns([
             ['title' => '', 'message' => '', 'type' => 'success', 'options' => [], 'metadata' => ['id' => 'corrupted']],
         ]);
+        // What cannot be read is not read again on each page
+        $sessionMock->expects()->put(SessionBag::ENVELOPES_NAMESPACE, []);
 
-        $this->sessionManagerMock->expects()->driver()->andReturns($sessionMock);
+        $this->sessionManagerMock->allows()->driver()->andReturns($sessionMock);
 
         $result = $this->sessionBag->get();
 
@@ -275,14 +277,15 @@ final class SessionBagTest extends TestCase
     public function testGetSkipsInvalidSerializedStrings(): void
     {
         $sessionMock = \Mockery::mock(Store::class);
-        $sessionMock->expects()->isStarted()->andReturns(true);
+        $sessionMock->allows()->isStarted()->andReturns(true);
         $sessionMock->expects()->get(SessionBag::ENVELOPES_NAMESPACE, [])->andReturns([
             'invalid-not-serialized-data',
             'O:8:"stdClass":0:{}',  // Valid serialized object but wrong type
-            serialize(new Envelope(new Notification(), new IdStamp('valid'))),
+            $valid = serialize(new Envelope(new Notification(), new IdStamp('valid'))),
         ]);
+        $sessionMock->expects()->put(SessionBag::ENVELOPES_NAMESPACE, [$valid]);
 
-        $this->sessionManagerMock->expects()->driver()->andReturns($sessionMock);
+        $this->sessionManagerMock->allows()->driver()->andReturns($sessionMock);
 
         $result = $this->sessionBag->get();
 

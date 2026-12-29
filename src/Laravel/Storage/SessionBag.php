@@ -44,6 +44,11 @@ final readonly class SessionBag implements BagInterface
             // Arrays and invalid data silently skipped (graceful degradation)
         }
 
+        // What this release cannot read would be tried again on each page
+        if (\count($result) !== \count($envelopes)) {
+            $this->set($result);
+        }
+
         return $result;
     }
 
