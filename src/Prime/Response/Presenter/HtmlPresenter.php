@@ -33,7 +33,8 @@ final class HtmlPresenter implements PresenterInterface
         }
 
         $options['envelopes'] = array_values($options['envelopes']);
-        $jsonOptions = json_encode($options, \JSON_THROW_ON_ERROR);
+        // Escape < and > so a message cannot break out of the inline script (e.g. "<!--<script>")
+        $jsonOptions = json_encode($options, \JSON_THROW_ON_ERROR | \JSON_HEX_TAG);
 
         if ($context['envelopes_only'] ?? false) {
             return $jsonOptions;
