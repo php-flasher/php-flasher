@@ -266,12 +266,16 @@ flasher:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `timeout` | int | `5000` | Auto-dismiss delay in ms (0 = sticky) |
+| `timeout` | int | `10000` | Auto-dismiss delay in ms (0 = sticky) |
 | `position` | string | `top-right` | `top-right`, `top-left`, `bottom-right`, `bottom-left`, `top-center`, `bottom-center` |
-| `closeButton` | bool | `true` | Show close button |
-| `progressBar` | bool | `true` | Show timeout progress bar |
 | `rtl` | bool | `false` | Right-to-left text direction |
-| `escapeHtml` | bool | `true` | Escape HTML in messages |
+| `escapeHtml` | bool | `false` | Escape HTML in the title and message |
+
+> **Warning:** HTML in notifications is rendered as-is by default. Enable `escapeHtml` when a title or message contains user input:
+>
+> ```php
+> flash()->option('escapeHtml', true)->success("Welcome, {$user->name}!");
+> ```
 
 ---
 
