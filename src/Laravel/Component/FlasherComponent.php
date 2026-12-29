@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Flasher\Laravel\Component;
 
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Component;
 
 final class FlasherComponent extends Component
@@ -12,7 +13,7 @@ final class FlasherComponent extends Component
     {
     }
 
-    public function render(): string
+    public function render(): HtmlString
     {
         /** @var array<string, mixed> $criteria */
         $criteria = $this->decodeJson($this->criteria);
@@ -20,7 +21,8 @@ final class FlasherComponent extends Component
         /** @var array<string, mixed> $context */
         $context = $this->decodeJson($this->context);
 
-        return app('flasher')->render('html', $criteria, $context);
+        // Laravel compiles a returned string as a Blade template, the output must be used as is
+        return new HtmlString(app('flasher')->render('html', $criteria, $context));
     }
 
     /**

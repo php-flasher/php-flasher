@@ -35,7 +35,7 @@ final class FlasherComponentTest extends TestCase
     public function testRender(): void
     {
         $expectedResult = 'Your expected result';
-        $actualResult = $this->flasherComponent->render();
+        $actualResult = $this->flasherComponent->render()->toHtml();
         $this->assertSame($expectedResult, $actualResult);
     }
 
@@ -47,7 +47,7 @@ final class FlasherComponentTest extends TestCase
         // Should not throw JsonException
         $result = $component->render();
 
-        $this->assertSame('Your expected result', $result);
+        $this->assertSame('Your expected result', $result->toHtml());
     }
 
     public function testRenderWithInvalidJsonContextDoesNotThrow(): void
@@ -58,7 +58,7 @@ final class FlasherComponentTest extends TestCase
         // Should not throw JsonException
         $result = $component->render();
 
-        $this->assertSame('Your expected result', $result);
+        $this->assertSame('Your expected result', $result->toHtml());
     }
 
     public function testRenderWithEmptyStringsDoesNotThrow(): void
@@ -69,7 +69,7 @@ final class FlasherComponentTest extends TestCase
         // Should not throw JsonException
         $result = $component->render();
 
-        $this->assertSame('Your expected result', $result);
+        $this->assertSame('Your expected result', $result->toHtml());
     }
 
     public function testRenderWithNonArrayJsonReturnsEmptyArray(): void
@@ -80,6 +80,6 @@ final class FlasherComponentTest extends TestCase
         // Should not throw and should use empty arrays
         $result = $component->render();
 
-        $this->assertSame('Your expected result', $result);
+        $this->assertSame('Your expected result', $result->toHtml());
     }
 }
