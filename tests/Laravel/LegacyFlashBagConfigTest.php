@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Flasher\Tests\Laravel;
 
-use Flasher\Laravel\Middleware\FlasherMiddleware;
 use Flasher\Laravel\Middleware\SessionMiddleware;
+use Flasher\Prime\FlasherInterface;
 use Flasher\Prime\Plugin\FlasherPlugin;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
@@ -92,48 +93,62 @@ final class LegacyFlashBagConfigTest extends TestCase
         $this->assertFalse($this->app->bound(SessionMiddleware::class));
     }
 
-    public function testPageWorksWithAConfigurationCachedBeforeTheInstallation(): void
-    {
-        $this->assertNull($this->app['config']->get('flasher'));
-        $this->assertFalse($this->app->bound(SessionMiddleware::class));
-        $this->assertFalse($this->app->bound(FlasherMiddleware::class));
-
-        $this->app['config']->set('app.key', str_repeat('k', 32));
-        Route::middleware('web')->get('/page', static fn () => 'Hello');
-        $this->get('/page')->assertOk()->assertSee('Hello');
-    }
-
     /**
-     * @param array<string, mixed> $config
+     * @param array<string, mixed>|null $config
      */
     #[DataProvider('partialCacheProvider')]
-    public function testPageWorksWithACachedConfigurationThatMissesAPart(array $config): void
+    public function testMessageIsShownWithACachedConfigurationThatMissesAPart(?array $config, bool $converted): void
     {
-        $this->assertSame($config, $this->app['config']->get('flasher'));
+        $this->assertSame($converted, $this->app->bound(SessionMiddleware::class));
 
         $this->app['config']->set('app.key', str_repeat('k', 32));
-        Route::middleware('web')->get('/page', static fn () => '<html><head></head><body>Hello</body></html>');
-        $this->get('/page')->assertOk()->assertSee('Hello');
+        Route::middleware('web')->get('/save', static function (FlasherInterface $flasher) {
+            $flasher->success('Saved');
+            $flasher->use('noty')->success('Sent');
+
+            return redirect('/page');
+        });
+        Route::middleware('web')->get('/page', static fn () => Blade::render('<html><head></head><body>Hello @flasher_render</body></html>'));
+
+        $this->get('/save')->assertRedirect('/page');
+
+        $page = (string) $this->get('/page')->assertOk()->assertSee('Hello')->getContent();
+        $this->assertSame([['success', 'Saved'], ['success', 'Sent']], $this->getMessages($page));
+        $this->assertStringContainsString('flasher-noty.min.js', $page);
+
+        $this->assertSame([], $this->getMessages((string) $this->get('/page')->assertOk()->getContent()));
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>}>
+     * @return iterable<string, array{array<string, mixed>|null, bool}>
      */
     public static function partialCacheProvider(): iterable
     {
         $mapping = ['error' => ['error', 'danger']];
 
-        yield 'one key set by the application when it starts' => [['main_script' => '/build/flasher.js']];
-        yield 'cached by v1' => [['default' => 'flasher', 'flash_bag' => ['enabled' => true, 'mapping' => $mapping]]];
-        yield 'cached by v1, without the conversion' => [['default' => 'flasher', 'flash_bag' => ['enabled' => false, 'mapping' => $mapping]]];
-        yield 'cached before the themes' => [['default' => 'flasher', 'inject_assets' => true, 'plugins' => []]];
+        yield 'cached before the installation' => [null, true];
+        yield 'one key set by the application' => [['main_script' => '/build/flasher.js'], true];
+        yield 'cached by v1' => [['default' => 'flasher', 'flash_bag' => ['enabled' => true, 'mapping' => $mapping]], true];
+        yield 'cached by v1, with themes' => [['default' => 'flasher', 'themes' => []], true];
+        yield 'cached by v1, without the conversion' => [['default' => 'flasher', 'flash_bag' => ['enabled' => false, 'mapping' => $mapping]], false];
+        yield 'cached before the themes' => [['default' => 'flasher', 'inject_assets' => true, 'plugins' => ['flasher' => []], 'presets' => []], true];
+        yield 'a library first' => [['plugins' => ['noty' => ['scripts' => ['/vendor/flasher/flasher-noty.min.js']]], 'themes' => [], 'presets' => []], true];
+    }
+
+    public function testCachedConfigurationKeepsWhatItSays(): void
+    {
+        $config = $this->app['config'];
+
+        $this->assertSame('/build/flasher.js', $config->get('flasher.main_script'));
+        $this->assertSame('Mine', $config->get('flasher.presets.created.message'));
+        $this->assertSame('The resource was saved', $config->get('flasher.presets.saved.message'));
     }
 
     public function testLivewireStartsWithAConfigurationCachedBeforeTheInstallation(): void
     {
-        $this->assertNull($this->app['config']->get('flasher'));
         $this->assertTrue($this->app->resolved('livewire'));
-        $this->assertFalse($this->app->resolved('flasher'));
+        $this->assertTrue($this->app->resolved('flasher'));
+        $this->assertIsArray($this->app['config']->get('flasher.themes.amber'));
     }
 
     public function testLegacyFlashBagCanBeDisabledWithoutMapping(): void
@@ -213,26 +228,33 @@ final class LegacyFlashBagConfigTest extends TestCase
             'testLegacyFlashBagCanBeDisabledWithoutMapping' => $app['config']->set('flasher.flash_bag', ['enabled' => false]),
             'testMessageIsShownOnceWithAConfigurationCachedByThePreviousRelease' => $this->cacheConfiguration($app, ['enabled' => true, 'mapping' => $mapping]),
             'testCachedLegacyFlashBagCanBeDisabled' => $this->cacheConfiguration($app, ['enabled' => false, 'mapping' => $mapping]),
-            'testPageWorksWithAConfigurationCachedBeforeTheInstallation',
-            'testLivewireStartsWithAConfigurationCachedBeforeTheInstallation' => $this->cacheConfiguration($app, null),
-            'testPageWorksWithACachedConfigurationThatMissesAPart' => $this->setCachedConfiguration($app, (array) $this->providedData()[0]),
+            'testLivewireStartsWithAConfigurationCachedBeforeTheInstallation' => $this->setCachedConfiguration($app, null),
+            'testCachedConfigurationKeepsWhatItSays' => $this->setCachedConfiguration($app, ['main_script' => '/build/flasher.js', 'presets' => ['created' => 'Mine']]),
+            'testMessageIsShownWithACachedConfigurationThatMissesAPart' => $this->setCachedConfiguration($app, $this->getCachedConfiguration()),
             default => null,
         };
     }
 
     /**
-     * @param array<string, mixed>|null $flashBag the legacy keys, null when the package was not installed
+     * @param array<string, mixed> $flashBag the legacy keys
      */
-    private function cacheConfiguration(Application $app, ?array $flashBag): void
+    private function cacheConfiguration(Application $app, array $flashBag): void
     {
-        $config = null;
-        if (null !== $flashBag) {
-            // The previous release merged them with the default types, and "config:cache" kept the result
-            $config = (new FlasherPlugin())->normalizeConfig();
-            $config['flash_bag'] = array_merge((array) $config['flash_bag'], $flashBag);
-        }
+        // The previous release merged them with the default types, and "config:cache" kept the result
+        $config = (new FlasherPlugin())->normalizeConfig();
+        $config['flash_bag'] = array_merge((array) $config['flash_bag'], $flashBag);
 
         $this->setCachedConfiguration($app, $config);
+    }
+
+    /**
+     * @return array<array-key, mixed>|null
+     */
+    private function getCachedConfiguration(): ?array
+    {
+        $config = $this->providedData()[0];
+
+        return \is_array($config) ? $config : null;
     }
 
     /**

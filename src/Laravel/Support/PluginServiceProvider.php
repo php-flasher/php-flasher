@@ -56,10 +56,6 @@ abstract class PluginServiceProvider extends ServiceProvider
 
     protected function registerConfiguration(): void
     {
-        if ($this->app instanceof CachesConfiguration && $this->app->configurationIsCached()) {
-            return;
-        }
-
         $alias = $this->plugin->getAlias();
         $config = $this->app->make('config');
 
@@ -71,9 +67,26 @@ abstract class PluginServiceProvider extends ServiceProvider
          *      options?: array<string, mixed>,
          *  } $current
          */
-        $current = $config->get($key, []);
+        $current = $config->get($key) ?? [];
+
+        // A configuration cached before the package was installed, or by an old release, misses a part: it is completed
+        if ($this->app instanceof CachesConfiguration && $this->app->configurationIsCached() && $this->isComplete($current)) {
+            return;
+        }
 
         $config->set($key, $this->plugin->normalizeConfig($current));
+    }
+
+    /**
+     * @param array{plugins?: array<string, mixed>|null, themes?: mixed, presets?: mixed, ...} $config
+     */
+    private function isComplete(array $config): bool
+    {
+        if ('flasher' === $this->plugin->getAlias()) {
+            return isset($config['plugins']['flasher'], $config['themes'], $config['presets']);
+        }
+
+        return [] !== $config;
     }
 
     protected function afterRegister(): void
