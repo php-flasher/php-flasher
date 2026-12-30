@@ -125,6 +125,12 @@ final class ResponseManagerTest extends TestCase
                         }
                     };
 
+                    const isBeforeTurboRender = () => {
+                        const script = document.currentScript;
+
+                        return Boolean(window.Turbo && script && script.parentNode === document.head && document.readyState !== 'loading');
+                    };
+
                     const addRenderListener = () => {
                         const listening = Symbol.for('flasher.listening');
 
@@ -144,7 +150,14 @@ final class ResponseManagerTest extends TestCase
                     const options = [];
                     options.push({"envelopes":[{"title":"PHPFlasher","message":"success message","type":"success","options":[],"metadata":{"created_at":"2023-02-05 16:22:50","id":"1111"}},{"title":"yoeunes/toastr","message":"warning message","type":"warning","options":[],"metadata":{"created_at":"2023-02-06 16:22:50","id":"2222"}}],"scripts":[],"styles":[],"options":[],"context":[]});
                     /** {--FLASHER_REPLACE_ME--} **/
-                    addScriptAndRender(mergeOptions(...options));
+                    const start = () => addScriptAndRender(mergeOptions(...options));
+
+                    if (isBeforeTurboRender()) {
+                        document.addEventListener('turbo:render', start, { once: true });
+                    } else {
+                        start();
+                    }
+
                     addRenderListener();
                 })(window, document);
             </script>

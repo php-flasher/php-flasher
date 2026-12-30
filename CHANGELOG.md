@@ -38,6 +38,7 @@
 * fix [Laravel] Keep a notification for the next page when a Livewire component redirects while another one is updated. It was lost.
 * fix [Laravel] Give the scripts for Livewire the nonce of the Content Security Policy.
 * fix [Laravel] Install the package in an application that has no `web` middleware group.
+* fix [Flasher] Show the notification of a page that Turbo loads. It went in the page that Turbo leaves, and came back there with the back button.
 * fix [Flasher] Show no notification a second time on the back button with Turbo.
 * fix [Flasher] Count in a `limit` the notifications that are shown, and not the ones the page already holds.
 * fix [Notyf] Show the notifications after a navigation with Turbo or with `wire:navigate`. Nothing was shown once the first page had shown one.

@@ -90,6 +90,46 @@ describe('inline script of the HTML presenter', () => {
         }]])
     })
 
+    describe('in the head of a page that Turbo loads', () => {
+        const runInHead = (message: string) => {
+            const script = document.createElement('script')
+            document.head.appendChild(script)
+            Object.defineProperty(document, 'currentScript', { configurable: true, value: script })
+            runBlock(message)
+            delete (document as any).currentScript
+        }
+
+        afterEach(() => {
+            delete (window as any).Turbo
+        })
+
+        it('should wait for the body of that page', () => {
+            ;(window as any).Turbo = {}
+            const rendered = finishLoading()
+            runInHead('Second')
+            expect(rendered()).toEqual([])
+
+            document.dispatchEvent(new CustomEvent('turbo:render'))
+            document.dispatchEvent(new CustomEvent('turbo:render'))
+            expect(rendered()).toEqual(['Second'])
+        })
+
+        it('should not wait without Turbo', () => {
+            const rendered = finishLoading()
+            runInHead('First')
+
+            expect(rendered()).toEqual(['First'])
+        })
+
+        it('should not wait in the body', () => {
+            ;(window as any).Turbo = {}
+            const rendered = finishLoading()
+            runBlock('First')
+
+            expect(rendered()).toEqual(['First'])
+        })
+    })
+
     it('should listen once when a navigation replaces the script of the page', () => {
         const render = vi.fn()
         ;(window as any).flasher = { render }

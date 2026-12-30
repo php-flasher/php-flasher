@@ -63,6 +63,7 @@ final class HtmlPresenter implements PresenterInterface
         // The script holds no line comment: some applications remove the ends of line of their pages.
         // - The tag of the main script may be there already, from another block or from the page, and not have run yet.
         // - A navigation may replace the scripts of the page: the document stays, with its listeners.
+        // - Turbo runs the scripts of the next head while the body of the page it leaves is still there.
         // - Turbo keeps the page it leaves, and runs the scripts of its body again when the visitor comes back.
 
         return $html.<<<JAVASCRIPT
@@ -137,6 +138,12 @@ final class HtmlPresenter implements PresenterInterface
                         }
                     };
 
+                    const isBeforeTurboRender = () => {
+                        const script = document.currentScript;
+
+                        return Boolean(window.Turbo && script && script.parentNode === document.head && document.readyState !== 'loading');
+                    };
+
                     const addRenderListener = () => {
                         const listening = Symbol.for('flasher.listening');
 
@@ -156,7 +163,14 @@ final class HtmlPresenter implements PresenterInterface
                     const options = [];
                     options.push({$jsonOptions});
                     {$replaceMe}
-                    addScriptAndRender(mergeOptions(...options));
+                    const start = () => addScriptAndRender(mergeOptions(...options));
+
+                    if (isBeforeTurboRender()) {
+                        document.addEventListener('turbo:render', start, { once: true });
+                    } else {
+                        start();
+                    }
+
                     addRenderListener();
                 })(window, document);
             </script>
