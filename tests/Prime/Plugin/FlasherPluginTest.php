@@ -615,6 +615,7 @@ final class FlasherPluginTest extends TestCase
         yield 'nothing' => [null, []];
         yield 'false' => [false, [false]];
         yield 'the lists of v1' => [['cdn' => ['/a.css', '/b.css'], 'local' => ['/c.css']], ['/a.css', '/b.css', '/c.css']];
+        yield 'a list beside a file' => [['/a.css', ['/b.css', '/c.css']], ['/a.css', '/b.css', '/c.css']];
         yield 'an empty list of v1' => [['cdn' => [], 'local' => '/c.css'], ['/c.css']];
     }
 }

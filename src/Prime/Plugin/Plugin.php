@@ -77,13 +77,16 @@ abstract class Plugin implements PluginInterface
      */
     private function toList(mixed $files): array
     {
-        $files = (array) $files;
+        /** @var string[] $list */
+        $list = (array) $files;
 
-        if ([] !== array_filter($files, is_array(...))) {
-            $files = array_merge(...array_map(static fn (mixed $file): array => array_values((array) $file), array_values($files)));
+        if ([] === array_filter((array) $files, is_array(...))) {
+            return $list;
         }
 
-        /** @var string[] $files */
-        return $files;
+        /** @var string[] $list */
+        $list = array_merge(...array_map(static fn (mixed $file): array => array_values((array) $file), array_values((array) $files)));
+
+        return $list;
     }
 }
