@@ -108,7 +108,7 @@ final class ResponseManagerTest extends TestCase
                     const isBeforeTheBody = () => {
                         const script = document.currentScript;
 
-                        return Boolean(window.Turbo && document.readyState !== 'loading' && script && script.parentNode === document.head);
+                        return Boolean(window.Turbo && document.readyState !== 'loading' && script && script.classList.contains('flasher-js') && script.parentNode === document.head);
                     };
 
                     const addScriptAndRender = (options) => {

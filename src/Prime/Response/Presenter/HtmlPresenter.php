@@ -65,6 +65,7 @@ final class HtmlPresenter implements PresenterInterface
         // - A navigation may replace the scripts of the page: the document stays, with its listeners.
         // - Turbo runs the scripts of the next head while the body of the page it leaves is still there. Livewire may
         //   load a page too: the first of the two that says it is done is the one that did.
+        //   jQuery runs the scripts of a part of a page through a copy in the head, and the copy has no class.
         // - The attribute on a container says that PHPFlasher made it: the application may have one of the same name.
         // - Turbo keeps the page it leaves, and runs the scripts of its body again when the visitor comes back.
 
@@ -123,7 +124,7 @@ final class HtmlPresenter implements PresenterInterface
                     const isBeforeTheBody = () => {
                         const script = document.currentScript;
 
-                        return Boolean(window.Turbo && document.readyState !== 'loading' && script && script.parentNode === document.head);
+                        return Boolean(window.Turbo && document.readyState !== 'loading' && script && script.classList.contains('flasher-js') && script.parentNode === document.head);
                     };
 
                     const addScriptAndRender = (options) => {

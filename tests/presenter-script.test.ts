@@ -91,8 +91,9 @@ describe('inline script of the HTML presenter', () => {
     })
 
     describe('in the head of a page loaded without a reload, with Turbo there', () => {
-        const runIn = (parent: HTMLElement, message: string, readyState = 'complete') => {
+        const runIn = (parent: HTMLElement, message: string, readyState = 'complete', className = 'flasher-js') => {
             const script = document.createElement('script')
+            script.className = className
             parent.appendChild(script)
             Object.defineProperty(document, 'currentScript', { configurable: true, value: script })
             Object.defineProperty(document, 'readyState', { configurable: true, value: readyState })
@@ -141,6 +142,14 @@ describe('inline script of the HTML presenter', () => {
             const rendered = finishLoading()
             runIn(document.head, 'First', 'loading')
             document.dispatchEvent(new Event('DOMContentLoaded'))
+
+            expect(rendered()).toEqual(['First'])
+        })
+
+        it('should not wait in a part of a page that jQuery adds', () => {
+            // jQuery runs a copy of the script, that it puts in the head without its class
+            const rendered = finishLoading()
+            runIn(document.head, 'First', 'complete', '')
 
             expect(rendered()).toEqual(['First'])
         })
