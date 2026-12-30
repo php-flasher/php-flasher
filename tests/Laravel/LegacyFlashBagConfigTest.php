@@ -94,6 +94,10 @@ final class LegacyFlashBagConfigTest extends TestCase
     {
         $this->assertNull($this->app['config']->get('flasher'));
         $this->assertFalse($this->app->bound(SessionMiddleware::class));
+
+        $this->app['config']->set('app.key', str_repeat('k', 32));
+        Route::middleware('web')->get('/page', static fn () => 'Hello');
+        $this->get('/page')->assertOk()->assertSee('Hello');
     }
 
     public function testLegacyFlashBagCanBeDisabledWithoutMapping(): void
