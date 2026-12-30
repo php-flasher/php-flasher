@@ -302,6 +302,64 @@ final class ConfigurationTest extends TestCase
         $this->assertEquals($expected, $config);
     }
 
+    /**
+     * The files of the theme and its options are at the root, or under "plugins.flasher": it is the same thing.
+     *
+     * @param list<array<string, mixed>> $files
+     * @param array<string, mixed>       $expected
+     */
+    #[DataProvider('twoNamesProvider')]
+    public function testLastFileWinsUnderEitherName(array $files, array $expected): void
+    {
+        /** @var array{plugins: array{flasher: array<string, mixed>}} $config */
+        $config = $this->processConfiguration($files);
+        $theme = $config['plugins']['flasher'];
+
+        // The order of the options is not looked at, the one of the files is
+        $this->assertEquals($expected, array_intersect_key($theme, $expected));
+    }
+
+    /**
+     * @return iterable<string, array{list<array<string, mixed>>, array<string, mixed>}>
+     */
+    public static function twoNamesProvider(): iterable
+    {
+        $plugin = static fn (array $theme): array => ['plugins' => ['flasher' => $theme]];
+        $default = '/vendor/flasher/flasher.min.css';
+
+        yield 'nothing' => [[[]], ['styles' => [$default]]];
+        yield 'an option, the root last' => [[$plugin(['options' => ['timeout' => 1000]]), ['options' => ['timeout' => 9000]]], ['options' => ['timeout' => 9000]]];
+        yield 'an option, the plugin last' => [[['options' => ['timeout' => 9000]], $plugin(['options' => ['timeout' => 1000]])], ['options' => ['timeout' => 1000]]];
+        yield 'an option, both in a file' => [[['options' => ['timeout' => 9000], ...$plugin(['options' => ['timeout' => 1000]])]], ['options' => ['timeout' => 1000]]];
+        yield 'options without a name' => [[['options' => ['a', 'b']]], ['options' => ['a', 'b']]];
+        yield 'two options' => [[$plugin(['options' => ['timeout' => 1000]]), ['options' => ['position' => 'top-left']]], ['options' => ['timeout' => 1000, 'position' => 'top-left']]];
+        yield 'a script, the root last' => [[$plugin(['scripts' => ['/a.js']]), ['scripts' => ['/b.js']]], ['scripts' => ['/b.js']]];
+        yield 'a script, the plugin last' => [[['scripts' => '/b.js'], $plugin(['scripts' => '/a.js'])], ['scripts' => ['/a.js']]];
+        yield 'a script, both in a file' => [[['scripts' => ['/b.js'], ...$plugin(['scripts' => ['/a.js']])]], ['scripts' => ['/a.js', '/b.js']]];
+        yield 'a script, the plugins as a list' => [[['scripts' => ['/b.js'], 'plugins' => [['name' => 'flasher', 'scripts' => ['/a.js']]]]], ['scripts' => ['/a.js', '/b.js']]];
+        yield 'a script, then nothing' => [[$plugin(['scripts' => ['/a.js']]), []], ['scripts' => ['/a.js']]];
+        yield 'a style, the root last' => [[$plugin(['styles' => ['/a.css']]), ['styles' => ['/b.css']]], ['styles' => ['/b.css']]];
+        yield 'a style of the plugin' => [[$plugin(['styles' => ['/a.css']])], ['styles' => ['/a.css', $default]]];
+        yield 'a style of the plugin, then nothing' => [[$plugin(['styles' => ['/a.css']]), []], ['styles' => ['/a.css', $default]]];
+        yield 'no style' => [[['styles' => []], ['options' => ['timeout' => 1000]]], ['styles' => []]];
+        yield 'an option of the plugin only' => [[$plugin(['options' => ['timeout' => 1000]])], ['styles' => [$default], 'options' => ['timeout' => 1000]]];
+    }
+
+    public function testPresetThatIsFalseHasNoMessage(): void
+    {
+        $presets = $this->processConfiguration([['presets' => ['created' => false]]])['presets'];
+
+        $this->assertSame(['type' => 'info', 'message' => '', 'options' => []], $presets['created']);
+    }
+
+    public function testFilesOfAThemeThatAreFalseAreTakenAway(): void
+    {
+        $theme = $this->processConfiguration([['themes' => ['amber' => ['styles' => false, 'scripts' => false]]]])['themes']['amber'];
+
+        $this->assertSame([], $theme['styles']);
+        $this->assertSame([], $theme['scripts']);
+    }
+
     public function testLegacyFlashBagIsRead(): void
     {
         $processedConfig = $this->processConfiguration([
@@ -346,7 +404,12 @@ final class ConfigurationTest extends TestCase
             ['presets' => ['created' => ['options' => ['timeout' => 3000]]]],
             ['presets' => ['created' => ['type' => 'success', 'message' => 'The resource was created', 'options' => ['timeout' => 3000]]]],
         ];
-        yield 'preset that is false' => [['presets' => ['created' => false]], ['presets' => ['created' => ['type' => 'info', 'message' => '']]]];
+        yield 'themes that are false' => [['themes' => false], []];
+        yield 'theme that is false' => [['themes' => ['amazon' => false]], []];
+        yield 'own theme that is false' => [['themes' => ['mine' => false]], ['themes' => ['mine' => null]]];
+        yield 'plugins that are false' => [['plugins' => false], []];
+        yield 'default plugin that is false' => [['plugins' => ['flasher' => false]], []];
+        yield 'default plugin that is false, with an option' => [['plugins' => ['flasher' => false], 'options' => ['timeout' => 1000]], ['options' => ['timeout' => 1000]]];
         yield 'message of a preset' => [['presets' => ['sent' => 'Sent']], ['presets' => ['sent' => ['message' => 'Sent']]]];
         yield 'list of presets' => [
             ['presets' => [['name' => 'created', 'type' => 'info', 'message' => 'Mine']]],
@@ -365,10 +428,14 @@ final class ConfigurationTest extends TestCase
     #[DataProvider('invalidFileProvider')]
     public function testFilesOfAThemeAreStrings(mixed $files): void
     {
-        $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('flasher.themes.mine.scripts');
-
-        $this->processConfiguration([['themes' => ['mine' => ['scripts' => $files]]]]);
+        foreach (['scripts', 'styles'] as $key) {
+            try {
+                $this->processConfiguration([['themes' => ['mine' => [$key => $files]]]]);
+                $this->fail("The $key are accepted.");
+            } catch (InvalidConfigurationException $exception) {
+                $this->assertStringContainsString("flasher.themes.mine.$key", $exception->getMessage());
+            }
+        }
     }
 
     /**
