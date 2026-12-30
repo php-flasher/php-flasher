@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Flasher\Tests\Laravel;
 
+use Flasher\Laravel\Middleware\FlasherMiddleware;
 use Flasher\Laravel\Middleware\SessionMiddleware;
 use Flasher\Prime\Plugin\FlasherPlugin;
 use Illuminate\Contracts\Session\Session;
@@ -94,6 +95,7 @@ final class LegacyFlashBagConfigTest extends TestCase
     {
         $this->assertNull($this->app['config']->get('flasher'));
         $this->assertFalse($this->app->bound(SessionMiddleware::class));
+        $this->assertFalse($this->app->bound(FlasherMiddleware::class));
 
         $this->app['config']->set('app.key', str_repeat('k', 32));
         Route::middleware('web')->get('/page', static fn () => 'Hello');
@@ -188,7 +190,7 @@ final class LegacyFlashBagConfigTest extends TestCase
 
         $app['config']->set('flasher', $config);
 
-        // Laravel 11 looks for the file each time, the next ones remember whether it was there
+        // Laravel 11 and the first releases of 12 look for the file each time, the next ones remember whether it was there
         $_SERVER['APP_CONFIG_CACHE'] = __FILE__;
         $app->instance('config_loaded_from_cache', true);
     }

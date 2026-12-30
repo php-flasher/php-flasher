@@ -237,6 +237,11 @@ final class FlasherServiceProvider extends PluginServiceProvider
 
     private function registerFlasherMiddleware(): void
     {
+        // The configuration was cached before the package was installed: nothing can be shown until it is cached again
+        if (null === $this->getConfig('inject_assets')) {
+            return;
+        }
+
         $this->app->singleton(FlasherMiddleware::class, static function (Application $app) {
             $config = $app->make('config');
 
