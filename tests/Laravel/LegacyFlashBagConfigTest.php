@@ -103,6 +103,32 @@ final class LegacyFlashBagConfigTest extends TestCase
         $this->get('/page')->assertOk()->assertSee('Hello');
     }
 
+    /**
+     * @param array<string, mixed> $config
+     */
+    #[DataProvider('partialCacheProvider')]
+    public function testPageWorksWithACachedConfigurationThatMissesAPart(array $config): void
+    {
+        $this->assertSame($config, $this->app['config']->get('flasher'));
+
+        $this->app['config']->set('app.key', str_repeat('k', 32));
+        Route::middleware('web')->get('/page', static fn () => '<html><head></head><body>Hello</body></html>');
+        $this->get('/page')->assertOk()->assertSee('Hello');
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function partialCacheProvider(): iterable
+    {
+        $mapping = ['error' => ['error', 'danger']];
+
+        yield 'one key set by the application when it starts' => [['main_script' => '/build/flasher.js']];
+        yield 'cached by v1' => [['default' => 'flasher', 'flash_bag' => ['enabled' => true, 'mapping' => $mapping]]];
+        yield 'cached by v1, without the conversion' => [['default' => 'flasher', 'flash_bag' => ['enabled' => false, 'mapping' => $mapping]]];
+        yield 'cached before the themes' => [['default' => 'flasher', 'inject_assets' => true, 'plugins' => []]];
+    }
+
     public function testLivewireStartsWithAConfigurationCachedBeforeTheInstallation(): void
     {
         $this->assertNull($this->app['config']->get('flasher'));
@@ -189,6 +215,7 @@ final class LegacyFlashBagConfigTest extends TestCase
             'testCachedLegacyFlashBagCanBeDisabled' => $this->cacheConfiguration($app, ['enabled' => false, 'mapping' => $mapping]),
             'testPageWorksWithAConfigurationCachedBeforeTheInstallation',
             'testLivewireStartsWithAConfigurationCachedBeforeTheInstallation' => $this->cacheConfiguration($app, null),
+            'testPageWorksWithACachedConfigurationThatMissesAPart' => $this->setCachedConfiguration($app, (array) $this->providedData()[0]),
             default => null,
         };
     }
@@ -205,6 +232,14 @@ final class LegacyFlashBagConfigTest extends TestCase
             $config['flash_bag'] = array_merge((array) $config['flash_bag'], $flashBag);
         }
 
+        $this->setCachedConfiguration($app, $config);
+    }
+
+    /**
+     * @param array<array-key, mixed>|null $config
+     */
+    private function setCachedConfiguration(Application $app, ?array $config): void
+    {
         $app['config']->set('flasher', $config);
 
         // Laravel 11 and the first releases of 12 look for the file each time, the next ones remember whether it was there

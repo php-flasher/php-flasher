@@ -74,8 +74,9 @@ final class FlasherServiceProvider extends PluginServiceProvider
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'flasher');
         $this->callAfterResolving('blade.compiler', $this->registerBladeDirectives(...));
 
-        // The configuration was cached before the package was installed: nothing can be shown until it is cached again
-        if (null === $this->getConfig()) {
+        // The configuration was cached before the package was installed, or by an old release: nothing can be shown until it
+        // is cached again
+        if (!\is_array($this->getConfig('plugins')) || !\is_array($this->getConfig('themes'))) {
             return;
         }
 

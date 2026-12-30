@@ -38,7 +38,7 @@
 * fix [Laravel] Keep for the next page the notification of a Livewire component updated after another one that redirects. It was lost.
 * fix [Laravel] Give the scripts for Livewire the nonce of the Content Security Policy.
 * fix [Laravel] Install the package in an application that has no `web` middleware group.
-* fix [Laravel] Start an application that uses Livewire when its configuration was cached before the package was installed. Each page failed, and `php artisan config:clear` too.
+* fix [Laravel] Start an application whose configuration was cached before the package was installed, or by v1. Each page could fail, and `php artisan config:clear` too with Livewire. The notifications are shown once the configuration is cached again.
 * fix [Flasher] Show the notification of a page that Turbo loads. It went in the page that Turbo leaves, and came back there with the back button.
 * fix [Flasher] Show no notification a second time on the back button with Turbo.
 * fix [Flasher] Count in a `limit` the notifications that are shown, and not the ones the page already holds.
