@@ -588,8 +588,8 @@ final class FlasherPluginTest extends TestCase
         $presets = (new FlasherPlugin())->normalizeConfig(['presets' => ['created' => false, 'mine' => false]])['presets'];
 
         $empty = ['type' => 'info', 'message' => '', 'options' => []];
-        $this->assertEquals($empty, $presets['created']);
-        $this->assertEquals($empty, $presets['mine']);
+        $this->assertSame($empty, $presets['created']);
+        $this->assertSame($empty, $presets['mine']);
         $this->assertSame('The resource was updated', $presets['updated']['message']);
     }
 }
