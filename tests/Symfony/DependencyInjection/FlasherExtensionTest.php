@@ -7,6 +7,7 @@ namespace Flasher\Tests\Symfony\DependencyInjection;
 use Flasher\Prime\Plugin\FlasherPlugin;
 use Flasher\Symfony\DependencyInjection\FlasherExtension;
 use Mockery\Adapter\Phpunit\MockeryTestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
 final class FlasherExtensionTest extends MockeryTestCase
@@ -89,6 +90,18 @@ final class FlasherExtensionTest extends MockeryTestCase
 
         // Assert that 'flasher.flasher_listener' is removed.
         $this->assertFalse($this->container->has('flasher.flasher_listener'));
+    }
+
+    #[TestWith([['enabled' => true], true])]
+    #[TestWith([['enabled' => false], false])]
+    public function testLegacyFlashBagKeepsOrRemovesTheSessionListener(mixed $flashBag, bool $expected): void
+    {
+        $this->container->register('session.factory', \stdClass::class);
+
+        $this->extension->load([['flash_bag' => $flashBag]], $this->container);
+        $this->extension->process($this->container);
+
+        $this->assertSame($expected, $this->container->has('flasher.session_listener'));
     }
 
     public function testPluginNameAliasIsSetCorrectly(): void

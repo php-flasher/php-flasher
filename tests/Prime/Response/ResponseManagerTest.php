@@ -49,9 +49,10 @@ final class ResponseManagerTest extends TestCase
         $responseManager = new ResponseManager($resourceManager, $storageManager, $eventDispatcher);
         $scriptTagWithNonce = '';
         $livewireListener = $this->getLivewireListenerScript();
+        $navigateOnce = class_exists(LivewireManager::class) ? ' data-navigate-once' : '';
 
         $response = <<<JAVASCRIPT
-            <script type="text/javascript" class="flasher-js" data-navigate-once>
+            <script type="text/javascript" class="flasher-js"{$navigateOnce}>
                 (function(window, document) {
                     const isObject = (value) => typeof value === 'object' && value !== null;
 

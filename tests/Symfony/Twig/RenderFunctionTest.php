@@ -66,7 +66,7 @@ final class RenderFunctionTest extends TestCase
 
     public function testNonceGivenInTheTemplateIsUsed(): void
     {
-        $response = $this->visit(fn () => $this->page("{{ flasher_render(context: {csp_script_nonce: 'mine'}) }}"));
+        $response = $this->visit(fn () => $this->page("{{ flasher_render([], 'html', {csp_script_nonce: 'mine'}) }}"));
 
         $this->assertStringContainsString(" nonce='mine'", (string) $response->getContent());
     }
