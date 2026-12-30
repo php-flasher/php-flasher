@@ -5,12 +5,23 @@ declare(strict_types=1);
 namespace Flasher\Tests\Laravel;
 
 use Flasher\Laravel\Middleware\SessionMiddleware;
+use Flasher\Prime\Plugin\FlasherPlugin;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class LegacyFlashBagConfigTest extends TestCase
 {
+    protected function tearDown(): void
+    {
+        unset($_SERVER['APP_CONFIG_CACHE']);
+
+        parent::tearDown();
+    }
+
     #[DefineEnvironment('useLegacyFlashBag')]
     public function testLegacyFlashBagConfigConvertsDangerToError(): void
     {
@@ -20,7 +31,7 @@ final class LegacyFlashBagConfigTest extends TestCase
         $middleware = $this->app->make(SessionMiddleware::class);
         $request = Request::create('/', 'GET');
         $session = $this->app['session']->driver();
-        $this->assertInstanceOf(\Illuminate\Contracts\Session\Session::class, $session);
+        $this->assertInstanceOf(Session::class, $session);
         $request->setLaravelSession($session);
 
         $response = $middleware->handle($request, static fn () => response('ok'));
@@ -37,8 +48,7 @@ final class LegacyFlashBagConfigTest extends TestCase
     #[DefineEnvironment('useLegacyFlashBag')]
     public function testCachedLegacyFlashBagConfigDoesNotCrash(): void
     {
-        // configurationIsCached() skips normalizeConfig(), so the middleware
-        // still sees the published enabled/mapping shape.
+        // Nothing normalizes what is set once the package is started
         $this->app['config']->set('flasher.flash_bag', [
             'enabled' => true,
             'mapping' => [
@@ -54,7 +64,7 @@ final class LegacyFlashBagConfigTest extends TestCase
         $middleware = $this->app->make(SessionMiddleware::class);
         $request = Request::create('/', 'GET');
         $session = $this->app['session']->driver();
-        $this->assertInstanceOf(\Illuminate\Contracts\Session\Session::class, $session);
+        $this->assertInstanceOf(Session::class, $session);
         $request->setLaravelSession($session);
 
         $response = $middleware->handle($request, static fn () => response('ok'));
@@ -62,10 +72,121 @@ final class LegacyFlashBagConfigTest extends TestCase
         $this->assertSame(200, $response->getStatusCode());
     }
 
+    public function testMessageIsShownOnceAfterARedirect(): void
+    {
+        $this->assertArrayNotHasKey('mapping', (array) $this->app['config']->get('flasher.flash_bag'));
+        $this->assertDangerIsShownOnceAsAnError();
+    }
+
+    public function testMessageIsShownOnceWithAConfigurationCachedByThePreviousRelease(): void
+    {
+        $this->assertArrayHasKey('mapping', (array) $this->app['config']->get('flasher.flash_bag'));
+        $this->assertDangerIsShownOnceAsAnError();
+    }
+
+    public function testCachedLegacyFlashBagCanBeDisabled(): void
+    {
+        $this->assertArrayHasKey('mapping', (array) $this->app['config']->get('flasher.flash_bag'));
+        $this->assertFalse($this->app->bound(SessionMiddleware::class));
+    }
+
+    public function testPageWorksWithAConfigurationCachedBeforeTheInstallation(): void
+    {
+        $this->assertNull($this->app['config']->get('flasher'));
+        $this->assertFalse($this->app->bound(SessionMiddleware::class));
+    }
+
+    public function testLegacyFlashBagCanBeDisabledWithoutMapping(): void
+    {
+        $this->assertFalse($this->app['config']->get('flasher.flash_bag'));
+        $this->assertFalse($this->app->bound(SessionMiddleware::class));
+    }
+
     #[DefineEnvironment('disableLegacyFlashBag')]
     public function testLegacyFlashBagCanBeDisabled(): void
     {
         $this->assertFalse($this->app->bound(SessionMiddleware::class));
+    }
+
+    #[DataProvider('emptyFlashBagProvider')]
+    #[DefineEnvironment('useProvidedFlashBag')]
+    public function testApplicationTurnsTheConversionOffWhenItStarts(mixed $flashBag): void
+    {
+        $this->assertSame($flashBag, $this->app['config']->get('flasher.flash_bag'));
+        $this->assertFalse($this->app->bound(SessionMiddleware::class));
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function emptyFlashBagProvider(): iterable
+    {
+        yield 'false' => [false];
+        yield 'null' => [null];
+        yield 'empty list' => [[]];
+        yield 'zero' => [0];
+        yield 'empty text' => [''];
+    }
+
+    #[DefineEnvironment('useFlashBagTrue')]
+    public function testApplicationTurnsTheConversionOnWhenItStarts(): void
+    {
+        $this->assertDangerIsShownOnceAsAnError();
+    }
+
+    #[DefineEnvironment('useErrorsOnly')]
+    public function testApplicationKeepsTheTypesItTakesOutWhenItStarts(): void
+    {
+        $this->startSession();
+        $session = $this->app['session']->driver();
+        $this->assertInstanceOf(Session::class, $session);
+        $session->put(['success' => 'Saved', 'danger' => 'Nope']);
+
+        $request = Request::create('/');
+        $request->setLaravelSession($session);
+        $this->app->make(SessionMiddleware::class)->handle($request, static fn () => response('ok'));
+
+        $this->assertSame('Saved', $session->get('success'));
+        $this->assertFalse($session->has('danger'));
+    }
+
+    /**
+     * What a test sets here is what the package reads. Once "defineEnvironment" is called, it has read it and is not
+     * started: a provider of the application changes the configuration there.
+     */
+    protected function resolveApplicationConfiguration($app): void
+    {
+        parent::resolveApplicationConfiguration($app);
+
+        $mapping = ['error' => ['error', 'danger']];
+
+        match ($this->name()) {
+            'testMessageIsShownOnceAfterARedirect' => $app['config']->set('flasher.flash_bag', ['enabled' => true, 'mapping' => $mapping]),
+            'testLegacyFlashBagCanBeDisabledWithoutMapping' => $app['config']->set('flasher.flash_bag', ['enabled' => false]),
+            'testMessageIsShownOnceWithAConfigurationCachedByThePreviousRelease' => $this->cacheConfiguration($app, ['enabled' => true, 'mapping' => $mapping]),
+            'testCachedLegacyFlashBagCanBeDisabled' => $this->cacheConfiguration($app, ['enabled' => false, 'mapping' => $mapping]),
+            'testPageWorksWithAConfigurationCachedBeforeTheInstallation' => $this->cacheConfiguration($app, null),
+            default => null,
+        };
+    }
+
+    /**
+     * @param array<string, mixed>|null $flashBag the legacy keys, null when the package was not installed
+     */
+    private function cacheConfiguration(Application $app, ?array $flashBag): void
+    {
+        $config = null;
+        if (null !== $flashBag) {
+            // The previous release merged them with the default types, and "config:cache" kept the result
+            $config = (new FlasherPlugin())->normalizeConfig();
+            $config['flash_bag'] = array_merge((array) $config['flash_bag'], $flashBag);
+        }
+
+        $app['config']->set('flasher', $config);
+
+        // Laravel 11 looks for the file each time, the next ones remember whether it was there
+        $_SERVER['APP_CONFIG_CACHE'] = __FILE__;
+        $app->instance('config_loaded_from_cache', true);
     }
 
     protected function useLegacyFlashBag(Application $app): void
@@ -89,5 +210,55 @@ final class LegacyFlashBagConfigTest extends TestCase
                 'success' => ['success'],
             ],
         ]);
+    }
+
+    protected function useProvidedFlashBag(Application $app): void
+    {
+        $app['config']->set('flasher.flash_bag', $this->providedData()[0]);
+    }
+
+    protected function useFlashBagTrue(Application $app): void
+    {
+        $app['config']->set('flasher.flash_bag', true);
+    }
+
+    protected function useErrorsOnly(Application $app): void
+    {
+        $app['config']->set('flasher.flash_bag', ['error' => ['danger']]);
+    }
+
+    private function assertDangerIsShownOnceAsAnError(): void
+    {
+        $this->app['config']->set('app.key', str_repeat('k', 32));
+        Route::middleware('web')->get('/save', static fn () => redirect('/page')->with('danger', 'Nope'));
+        Route::middleware('web')->get('/page', static fn () => '<html><head></head><body>'.json_encode(session('danger')).'</body></html>');
+
+        $this->get('/save')->assertRedirect('/page');
+
+        $page = (string) $this->get('/page')->assertOk()->getContent();
+        $this->assertSame([['error', 'Nope']], $this->getMessages($page));
+        $this->assertStringContainsString('<body>null', $page);
+
+        $this->assertSame([], $this->getMessages((string) $this->get('/page')->assertOk()->getContent()));
+    }
+
+    /**
+     * @return list<array{string, string}> the type and the text of each notification of the page
+     */
+    private function getMessages(string $page): array
+    {
+        $messages = [];
+        preg_match_all('/options\.push\((\{.*})\);/', $page, $matches);
+
+        foreach ($matches[1] as $json) {
+            /** @var array{envelopes: list<array{type: string, message: string}>} $options */
+            $options = json_decode($json, true, 512, \JSON_THROW_ON_ERROR);
+
+            foreach ($options['envelopes'] as $envelope) {
+                $messages[] = [$envelope['type'], $envelope['message']];
+            }
+        }
+
+        return $messages;
     }
 }

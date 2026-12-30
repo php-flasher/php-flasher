@@ -254,6 +254,20 @@ final class ConfigurationTest extends TestCase
         $this->assertEquals($expectedConfig, $processedConfig);
     }
 
+    public function testLegacyFlashBagIsRead(): void
+    {
+        $processedConfig = $this->processConfiguration([
+            'flasher' => ['flash_bag' => ['enabled' => true, 'mapping' => ['error' => ['failure']]]],
+        ]);
+
+        $this->assertSame([
+            'success' => ['success'],
+            'error' => ['failure'],
+            'warning' => ['warning', 'alarm'],
+            'info' => ['info', 'notice', 'alert'],
+        ], $processedConfig['flash_bag']);
+    }
+
     /**
      * @param array<string, mixed> $configs
      *

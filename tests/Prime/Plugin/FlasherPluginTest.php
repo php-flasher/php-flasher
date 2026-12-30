@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Flasher\Tests\Prime\Plugin;
 
 use Flasher\Prime\Plugin\FlasherPlugin;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class FlasherPluginTest extends TestCase
@@ -311,6 +312,61 @@ final class FlasherPluginTest extends TestCase
         ]);
 
         $this->assertFalse($config['flash_bag']);
+    }
+
+    /**
+     * @param array<string, string[]>|false $expected
+     */
+    #[DataProvider('legacyFlashBagProvider')]
+    public function testNormalizeConfigReadsEachLegacyFlashBag(mixed $flashBag, array|false $expected): void
+    {
+        $config = (new FlasherPlugin())->normalizeConfig(['flash_bag' => $flashBag]);
+
+        $this->assertSame($expected, $config['flash_bag']);
+        // Laravel may read a configuration that was normalized before it was cached
+        $this->assertSame($expected, (new FlasherPlugin())->normalizeConfig($config)['flash_bag']);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, array<string, string[]>|false}>
+     */
+    public static function legacyFlashBagProvider(): iterable
+    {
+        $defaults = [
+            'success' => ['success'],
+            'error' => ['error', 'danger'],
+            'warning' => ['warning', 'alarm'],
+            'info' => ['info', 'notice', 'alert'],
+        ];
+        $mapping = ['success' => ['ok'], 'custom' => ['mine']];
+        $merged = ['success' => ['ok']] + $defaults + ['custom' => ['mine']];
+
+        yield 'enabled with a mapping' => [['enabled' => true, 'mapping' => $mapping], $merged];
+        yield 'enabled without mapping' => [['enabled' => true], $defaults];
+        yield 'enabled with a null mapping' => [['enabled' => true, 'mapping' => null], $defaults];
+        yield 'enabled with an empty mapping' => [['enabled' => true, 'mapping' => []], $defaults];
+        yield 'mapping only' => [['mapping' => $mapping], $merged];
+        yield 'one alias as a string' => [['enabled' => true, 'mapping' => ['success' => 'ok']], ['success' => ['ok']] + $defaults];
+
+        yield 'aliases that are no text' => [['enabled' => true, 'mapping' => ['success' => [3, 'ok', null]]], ['success' => ['ok']] + $defaults];
+        yield 'a type that has no name' => [['success' => ['ok'], 7 => ['lost']], ['success' => ['ok']] + $defaults];
+
+        yield 'disabled with a mapping' => [['enabled' => false, 'mapping' => $mapping], false];
+        yield 'disabled without mapping' => [['enabled' => false], false];
+        yield 'disabled with a null mapping' => [['enabled' => false, 'mapping' => null], false];
+        yield 'disabled by 0' => [['enabled' => 0, 'mapping' => $mapping], false];
+        yield 'enabled is null' => [['enabled' => null, 'mapping' => $mapping], $merged];
+
+        yield 'legacy keys beside the current ones' => [['success' => ['ok'], 'enabled' => true], ['success' => ['ok']] + $defaults];
+        yield 'legacy keys that the previous release merged and cached' => [$defaults + ['enabled' => true, 'mapping' => $mapping], $merged];
+        yield 'legacy keys that the previous release merged and cached, disabled' => [$defaults + ['enabled' => false, 'mapping' => $mapping], false];
+
+        yield 'types that have the name of a legacy key' => [
+            ['enabled' => ['enabled'], 'mapping' => ['mapping']],
+            $defaults + ['enabled' => ['enabled'], 'mapping' => ['mapping']],
+        ];
+        yield 'null' => [null, $defaults];
+        yield 'empty' => [[], $defaults];
     }
 
     public function testNormalizeConfigWithPresetsAsStrings(): void

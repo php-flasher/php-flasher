@@ -349,12 +349,12 @@ final class FlasherPlugin extends Plugin
             'info' => ['info', 'notice', 'alert'],
         ];
 
-        if (\array_key_exists('flash_bag', $config)) {
-            $config['flash_bag'] = $this->unwrapLegacyFlashBag($config['flash_bag']);
+        if (!isset($config['flash_bag']) || true === $config['flash_bag']) {
+            $config['flash_bag'] = $mapping;
         }
 
-        if (!\array_key_exists('flash_bag', $config) || true === $config['flash_bag']) {
-            $config['flash_bag'] = $mapping;
+        if (\is_array($config['flash_bag'])) {
+            $config['flash_bag'] = $this->unwrapLegacyFlashBag($config['flash_bag']);
         }
 
         if (false === $config['flash_bag']) {
@@ -367,28 +367,28 @@ final class FlasherPlugin extends Plugin
     }
 
     /**
-     * Older published configs used flash_bag.enabled and flash_bag.mapping.
-     * Cached Laravel config skips normalizeConfig(), so callers that read the
-     * raw value need the same conversion.
+     * Before v2.0, the types were under "mapping", beside "enabled". Either key may be there without the other.
      *
-     * @return bool|array<string, string[]>
+     * @param array<array-key, mixed> $flashBag
+     *
+     * @return false|array<string, string[]>
      */
-    public function unwrapLegacyFlashBag(mixed $flashBag): bool|array
+    private function unwrapLegacyFlashBag(array $flashBag): false|array
     {
-        if (\is_bool($flashBag)) {
-            return $flashBag;
-        }
-
-        if (!\is_array($flashBag)) {
-            return false;
-        }
-
-        if (\array_key_exists('enabled', $flashBag) && \array_key_exists('mapping', $flashBag) && \is_array($flashBag['mapping'])) {
-            if (false === $flashBag['enabled']) {
+        // An array holds the aliases of a type that is named "enabled"
+        if (!\is_array($flashBag['enabled'] ?? null)) {
+            if (!($flashBag['enabled'] ?? true)) {
                 return false;
             }
 
-            return $this->flashBagAliasMap($flashBag['mapping']);
+            unset($flashBag['enabled']);
+        }
+
+        // A list holds the aliases of a type that is named "mapping"
+        $mapping = $flashBag['mapping'] ?? [];
+        if (!\is_array($mapping) || [] === $mapping || !array_is_list($mapping)) {
+            unset($flashBag['mapping']);
+            $flashBag = array_merge($flashBag, \is_array($mapping) ? $mapping : []);
         }
 
         return $this->flashBagAliasMap($flashBag);
@@ -404,15 +404,8 @@ final class FlasherPlugin extends Plugin
         $mapping = [];
 
         foreach ($flashBag as $type => $aliases) {
-            if (!\is_string($type) || !\is_array($aliases)) {
-                continue;
-            }
-
-            $mapping[$type] = [];
-            foreach ($aliases as $alias) {
-                if (\is_string($alias)) {
-                    $mapping[$type][] = $alias;
-                }
+            if (\is_string($type)) {
+                $mapping[$type] = array_values(array_filter((array) $aliases, is_string(...)));
             }
         }
 
