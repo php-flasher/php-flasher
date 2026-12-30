@@ -12,6 +12,7 @@
 * fix [Flasher] Keep the default presets (`created`, `updated`, `saved` and `deleted`) when the application defines its own.
 * fix [Laravel] Send the notifications of a Livewire update when the component prints them in its view. They were lost.
 * fix [Laravel] Show no notification a second time on the back button with `wire:navigate`.
+* fix [Flasher] Read a `flash_bag` that still has the keys `enabled` and `mapping` of v1. Each page failed with `foreach() argument must be of type array|object, bool given` ([#287](https://github.com/php-flasher/php-flasher/issues/287)). See [PR #308](https://github.com/php-flasher/php-flasher/pull/308) by [CalisServices](https://github.com/CalisServices)
 
 ## [v2.6.5](https://github.com/php-flasher/php-flasher/compare/v2.6.4...v2.6.5) - 2026-12-29
 
