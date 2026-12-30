@@ -910,6 +910,9 @@ class PublishArticle extends Component
             return;
         }
 
+        // The browser sends this event: check that the visitor may publish
+        $this->authorize('update', $this->article);
+
         $this->publishArticle();
     }
 

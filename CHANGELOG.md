@@ -16,7 +16,7 @@
 * fix [Flasher] Remove the `Content-Length` header when a notification is added to the page. The end of the page was cut.
 * fix [Flasher] Keep each Content Security Policy of a response that has several.
 * fix [Flasher] Ignore the nonce headers of a request when their value is not a nonce.
-* fix [Flasher] Mark a response `private` when a nonce is added to it or when it shows a notification.
+* fix [Flasher] Mark a response `private` when a nonce is added to it or when it shows a notification, and remove its `ETag` and `Last-Modified` headers. With a notification, `max-age` becomes `no-cache`.
 * fix [Symfony] Keep the options of a configuration file when another file has a `flasher` section. The second one put the default values back.
 * fix [Symfony] Use the `criteria`, `presenter` and `context` of the `flasher` component. They were ignored.
 * fix [Symfony] Leave the notifications to the next page when the profiler is opened on a site in a folder. The profiler showed them.
@@ -25,7 +25,8 @@
 * fix [Symfony] Forget the notifications added without a session once the response is sent, with FrankenPHP, Swoole or RoadRunner.
 * fix [Symfony] Handle the Content Security Policy of the page that follows a page that disabled it, with the same servers.
 * fix [Symfony] Show the notifications added in a sub-request that has no session.
-* fix [Symfony] Accept `public_path: ~` and `flash_bag: ~`: they stand for the default value.
+* fix [Symfony] Accept `public_path: ~`: it stands for the default value.
+* fix [Flasher] Accept a `flash_bag` that is `null`: it stands for the default value.
 * fix [Flasher] Show a notification that has a `view` when it is added after the template is rendered. It was lost.
 * fix [Flasher] Show a notification of several hops once on each page. A page that prints the notifications in its template, or in two places, showed it twice.
 * fix [Flasher] Keep the default presets (`created`, `updated`, `saved` and `deleted`) when the application defines its own, and what it does not define in one of them.

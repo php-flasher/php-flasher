@@ -31,7 +31,7 @@ flash('Profile updated!', 'success', [
     'position' => 'top-right',
 ]);
 
-// With a parameter
+// With a parameter, in Laravel and Symfony
 flash()->translate([':name' => 'Ada'])->info('Welcome back, :name!');
 ```
 

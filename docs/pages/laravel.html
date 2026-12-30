@@ -856,7 +856,10 @@ public function handle($request, $next)
                         <div class="text-white text-sm">app/Http/Controllers/ReportController.php</div>
                     </div>
                     <div>
-<pre class="bg-slate-50 rounded-lg p-4 text-sm overflow-x-auto"><code class="language-php">public function show()
+<pre class="bg-slate-50 rounded-lg p-4 text-sm overflow-x-auto"><code class="language-php">use Illuminate\Support\Facades\Vite;
+
+// In resources/views/report.blade.php: {% raw %}{!! $notifications !!}{% endraw %}
+public function show()
 {
     $notifications = flash()->render('html', [], [
         'csp_script_nonce' => Vite::cspNonce(),
@@ -870,7 +873,7 @@ public function handle($request, $next)
                     </div>
                 </div>
 
-                <p class="mb-4">A response is marked <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">private</code> when a nonce is added to it or when it shows a notification: both are for one visitor. When the nonce comes from your layout, mark the response yourself. To let a shared cache keep a page, leave the notifications out of its layout and add a regular expression that matches its full URL, with the query, to <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">excluded_paths</code>, for example <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">'#/contact(\?|$)#'</code>.</p>
+                <p class="mb-4">A response is marked <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">private</code> when a nonce is added to it or when it shows a notification: both are for one visitor. The page then loses its <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">ETag</code> and <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">Last-Modified</code> headers, and the browser asks for a page with a notification again each time. When the nonce comes from your layout, mark the response yourself. To let a shared cache keep a page, leave the notifications out of its layout and add a regular expression that matches its full URL, with the query, to <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">excluded_paths</code>, for example <code class="bg-slate-200 px-2 py-1 rounded text-slate-700">'#/contact(\?|$)#'</code>.</p>
             </div>
 
             <!-- Presets Section -->
