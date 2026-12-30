@@ -37,6 +37,7 @@ use Flasher\Prime\Storage\Filter\FilterFactory;
 use Flasher\Prime\Storage\Storage;
 use Flasher\Prime\Storage\StorageManager;
 use Illuminate\Container\Container;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Application;
@@ -252,20 +253,38 @@ final class FlasherServiceProvider extends PluginServiceProvider
 
     private function registerSessionMiddleware(): void
     {
-        if (!$this->getConfig('flash_bag')) {
+        if (false === $this->getFlashBag($this->app->make('config'))) {
             return;
         }
 
-        $this->app->singleton(SessionMiddleware::class, static function (Application $app) {
-            $config = $app->make('config');
-
+        $this->app->singleton(SessionMiddleware::class, function (Application $app) {
             $flasher = $app->make('flasher');
-            $mapping = $config->get('flasher.flash_bag', []) ?: [];
+            $mapping = $this->getFlashBag($app->make('config')) ?: [];
 
             return new SessionMiddleware(new RequestExtension($flasher, $mapping));
         });
 
         $this->pushMiddlewareToGroup(SessionMiddleware::class);
+    }
+
+    /**
+     * What the application says when it starts is taken as it is: the default types are added when the configuration is
+     * registered. One cached by a previous release may still have the keys "enabled" and "mapping".
+     *
+     * @return false|array<string, string[]>
+     */
+    private function getFlashBag(Repository $config): false|array
+    {
+        /** @var bool|array<string, string[]>|null $flashBag */
+        $flashBag = $config->get('flasher.flash_bag');
+
+        if (true === $flashBag || \is_array($flashBag) && array_intersect_key($flashBag, ['enabled' => true, 'mapping' => true])) {
+            /** @var array{flash_bag: false|array<string, string[]>} $normalized */
+            $normalized = $this->createPlugin()->normalizeConfig(['flash_bag' => $flashBag]);
+            $flashBag = $normalized['flash_bag'];
+        }
+
+        return \is_array($flashBag) && [] !== $flashBag ? $flashBag : false;
     }
 
     private function pushMiddlewareToGroup(string $middleware): void

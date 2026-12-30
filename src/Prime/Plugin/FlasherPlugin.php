@@ -356,6 +356,10 @@ final class FlasherPlugin extends Plugin
             $config['flash_bag'] = $mapping;
         }
 
+        if (\is_array($config['flash_bag'])) {
+            $config['flash_bag'] = $this->unwrapLegacyFlashBag($config['flash_bag']);
+        }
+
         if (false === $config['flash_bag']) {
             return $config;
         }
@@ -363,6 +367,52 @@ final class FlasherPlugin extends Plugin
         $config['flash_bag'] = array_merge($mapping, $config['flash_bag']);
 
         return $config;
+    }
+
+    /**
+     * Before v2.0, the types were under "mapping", beside "enabled". Either key may be there without the other.
+     *
+     * @param array<array-key, mixed> $flashBag
+     *
+     * @return false|array<string, string[]>
+     */
+    private function unwrapLegacyFlashBag(array $flashBag): false|array
+    {
+        // An array holds the aliases of a type that is named "enabled"
+        if (!\is_array($flashBag['enabled'] ?? null)) {
+            if (!($flashBag['enabled'] ?? true)) {
+                return false;
+            }
+
+            unset($flashBag['enabled']);
+        }
+
+        // A list holds the aliases of a type that is named "mapping"
+        $mapping = $flashBag['mapping'] ?? [];
+        if (!\is_array($mapping) || [] === $mapping || !array_is_list($mapping)) {
+            unset($flashBag['mapping']);
+            $flashBag = array_merge($flashBag, \is_array($mapping) ? $mapping : []);
+        }
+
+        return $this->flashBagAliasMap($flashBag);
+    }
+
+    /**
+     * @param array<array-key, mixed> $flashBag
+     *
+     * @return array<string, string[]>
+     */
+    private function flashBagAliasMap(array $flashBag): array
+    {
+        $mapping = [];
+
+        foreach ($flashBag as $type => $aliases) {
+            if (\is_string($type)) {
+                $mapping[$type] = array_values(array_filter((array) $aliases, is_string(...)));
+            }
+        }
+
+        return $mapping;
     }
 
     /**

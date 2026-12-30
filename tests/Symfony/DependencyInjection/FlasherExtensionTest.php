@@ -10,6 +10,7 @@ use Flasher\Symfony\DependencyInjection\FlasherExtension;
 use Flasher\Symfony\EventListener\WorkerListener;
 use Mockery\Adapter\Phpunit\MockeryTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\DependencyInjection\Compiler\ResolveInstanceofConditionalsPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 
@@ -115,6 +116,18 @@ final class FlasherExtensionTest extends MockeryTestCase
         $this->assertTrue($definition->isDeprecated());
         // The services it empties have the tag themselves
         $this->assertFalse($definition->hasTag('kernel.reset'));
+    }
+
+    #[TestWith([['enabled' => true], true])]
+    #[TestWith([['enabled' => false], false])]
+    public function testLegacyFlashBagKeepsOrRemovesTheSessionListener(mixed $flashBag, bool $expected): void
+    {
+        $this->container->register('session.factory', \stdClass::class);
+
+        $this->extension->load([['flash_bag' => $flashBag]], $this->container);
+        $this->extension->process($this->container);
+
+        $this->assertSame($expected, $this->container->has('flasher.session_listener'));
     }
 
     public function testPluginNameAliasIsSetCorrectly(): void

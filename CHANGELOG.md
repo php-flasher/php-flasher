@@ -43,6 +43,7 @@
 * fix [Flasher] Count in a `limit` the notifications that are shown, and not the ones the page already holds.
 * fix [Notyf] Show the notifications after a navigation with Turbo or with `wire:navigate`. Nothing was shown once the first page had shown one.
 * fix [Laravel] Show no notification of Notyf, Noty, SweetAlert or Toastr a second time on the back button with `wire:navigate`. It stayed on the page.
+* fix [Flasher] Read a `flash_bag` that still has the keys `enabled` and `mapping` of v1. Each page failed with `foreach() argument must be of type array|object, bool given` ([#287](https://github.com/php-flasher/php-flasher/issues/287)). See [PR #308](https://github.com/php-flasher/php-flasher/pull/308) by [CalisServices](https://github.com/CalisServices)
 
 ### Deprecated
 
