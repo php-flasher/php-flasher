@@ -23,6 +23,7 @@ use Flasher\Symfony\Command\InstallCommand;
 use Flasher\Symfony\Component\FlasherComponent;
 use Flasher\Symfony\EventListener\FlasherListener;
 use Flasher\Symfony\EventListener\SessionListener;
+use Flasher\Symfony\EventListener\WorkerListener;
 use Flasher\Symfony\Factory\NotificationFactoryLocator;
 use Flasher\Symfony\Profiler\FlasherDataCollector;
 use Flasher\Symfony\Storage\SessionBag;
@@ -81,6 +82,11 @@ return static function (ContainerConfigurator $container): void {
         ->set('flasher.notification_logger_listener', NotificationLoggerListener::class)
             ->tag('flasher.event_listener')
             ->tag('kernel.reset', ['method' => 'reset'])
+
+        // No tag: the services it empties are reset by themselves
+        ->set('flasher.worker_listener', WorkerListener::class)
+            ->args([service('flasher.csp_handler')])
+            ->deprecate('php-flasher/flasher-symfony', '2.6.6', 'The "%service_id%" service is deprecated, the services of PHPFlasher are reset without it.')
 
         ->set('flasher.translation_listener', TranslationListener::class)
             ->args([service('flasher.translator')->nullOnInvalid()])

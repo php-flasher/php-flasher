@@ -7,6 +7,7 @@ namespace Flasher\Tests\Symfony\DependencyInjection;
 use Flasher\Prime\EventDispatcher\EventListener\EnvelopeRemovalListener;
 use Flasher\Prime\Plugin\FlasherPlugin;
 use Flasher\Symfony\DependencyInjection\FlasherExtension;
+use Flasher\Symfony\EventListener\WorkerListener;
 use Mockery\Adapter\Phpunit\MockeryTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DependencyInjection\Compiler\ResolveInstanceofConditionalsPass;
@@ -103,6 +104,17 @@ final class FlasherExtensionTest extends MockeryTestCase
         yield 'by default' => [[], true, true];
         yield 'turned off' => [['flash_bag' => false], true, false];
         yield 'no session' => [[], false, false];
+    }
+
+    public function testWorkerListenerKeepsItsName(): void
+    {
+        $this->extension->load([[]], $this->container);
+
+        $definition = $this->container->getDefinition('flasher.worker_listener');
+        $this->assertSame(WorkerListener::class, $definition->getClass());
+        $this->assertTrue($definition->isDeprecated());
+        // The services it empties have the tag themselves
+        $this->assertFalse($definition->hasTag('kernel.reset'));
     }
 
     public function testPluginNameAliasIsSetCorrectly(): void
