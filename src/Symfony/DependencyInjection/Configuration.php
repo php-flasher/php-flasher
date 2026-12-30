@@ -35,7 +35,7 @@ final readonly class Configuration implements ConfigurationInterface
         $rootNode
             ->beforeNormalization()
                 ->ifArray()
-                ->then($this->joinDefaultPlugin(...))
+                ->then($this->normalizeFile(...))
             ->end()
             // Once the files are merged: in each of them, the defaults would replace what the previous ones say
             ->validate()
@@ -206,16 +206,16 @@ final readonly class Configuration implements ConfigurationInterface
                         ->end()
                         ->children()
                             ->arrayNode('styles')
-                                ->info('CSS files for the theme')
-                                ->beforeNormalization()->ifTrue(static fn (mixed $files): bool => !\is_array($files))->then(static fn (mixed $file): array => false === $file ? [] : [$file])->end()
+                                ->info('CSS files for the theme, its own ones when nothing is said')
+                                ->beforeNormalization()->always($this->toFilesOfATheme(...))->end()
                                 ->validate()->ifTrue($this->isNotAListOfFiles(...))->thenInvalid('Expected a list of files, got %s.')->end()
                                 ->performNoDeepMerging()
                                 ->defaultValue(self::NOT_SET)
                                 ->scalarPrototype()->end()
                             ->end()
                             ->arrayNode('scripts')
-                                ->info('JavaScript files for the theme')
-                                ->beforeNormalization()->ifTrue(static fn (mixed $files): bool => !\is_array($files))->then(static fn (mixed $file): array => false === $file ? [] : [$file])->end()
+                                ->info('JavaScript files for the theme, its own ones when nothing is said')
+                                ->beforeNormalization()->always($this->toFilesOfATheme(...))->end()
                                 ->validate()->ifTrue($this->isNotAListOfFiles(...))->thenInvalid('Expected a list of files, got %s.')->end()
                                 ->performNoDeepMerging()
                                 ->defaultValue(self::NOT_SET)
@@ -239,33 +239,33 @@ final readonly class Configuration implements ConfigurationInterface
      *
      * @return array<array-key, mixed>
      */
-    private function joinDefaultPlugin(array $config): array
+    private function normalizeFile(array $config): array
     {
+        // Without its "s", a name has no effect: it is not read as an element of XML
+        unset($config['plugin'], $config['theme'], $config['preset']);
+
         $plugins = \is_array($config['plugins'] ?? null) ? $config['plugins'] : [];
 
-        $name = 'flasher';
-        foreach ($plugins as $key => $plugin) {
-            if (\is_array($plugin) && 'flasher' === ($plugin['name'] ?? null)) {
-                $name = $key;
+        $plugin = $plugins['flasher'] ?? [];
+        foreach ($plugins as $item) {
+            if (\is_array($item) && 'flasher' === ($item['name'] ?? null)) {
+                $plugin = $item;
             }
         }
 
-        $plugin = \is_array($plugins[$name] ?? null) ? $plugins[$name] : [];
-        $joined = [];
+        if (!\is_array($plugin)) {
+            return $config;
+        }
 
         foreach (['scripts' => $this->plugin->getScripts(), 'styles' => $this->plugin->getStyles()] as $key => $default) {
-            if (isset($plugin[$key]) || \array_key_exists($key, $config)) {
+            if (isset($plugin[$key])) {
                 $files = \array_key_exists($key, $config) ? $config[$key] : $default;
-                $joined[$key] = array_merge($this->toList($plugin[$key] ?? []), $this->toList($files));
+                $config[$key] = array_merge($this->toList($plugin[$key]), $this->toList($files));
             }
         }
 
-        if (\is_array($config['options'] ?? null) && \is_array($plugin['options'] ?? [])) {
-            $joined['options'] = array_merge($config['options'], $plugin['options'] ?? []);
-        }
-
-        if ([] !== $joined) {
-            $config['plugins'] = [...$plugins, $name => [...$plugin, ...$joined]];
+        if (\is_array($plugin['options'] ?? null) && \is_array($config['options'] ?? [])) {
+            $config['options'] = array_merge($config['options'] ?? [], $plugin['options']);
         }
 
         return $config;
@@ -276,23 +276,32 @@ final readonly class Configuration implements ConfigurationInterface
      *     scripts: string[],
      *     styles: string[],
      *     options: array<string, mixed>,
-     *     plugins: array<string, array{scripts?: string[], styles?: string[], options?: array<string, mixed>}>,
+     *     plugins: array<string, array<string, mixed>>,
      * } $config
      *
      * @return array<string, mixed>
      */
     private function addDefaults(array $config): array
     {
-        $root = [];
-        foreach (['scripts', 'styles', 'options'] as $key) {
-            // They hold the ones of the root already
-            if (!empty($config['plugins']['flasher'][$key])) {
-                $root[$key] = $config[$key];
-                $config[$key] = [];
-            }
+        // The root holds them all, once each file is read
+        if (isset($config['plugins']['flasher'])) {
+            $config['plugins']['flasher'] = ['scripts' => [], 'styles' => [], 'options' => []] + $config['plugins']['flasher'];
         }
 
-        return [...$this->plugin->normalizeConfig($config), ...$root];
+        return $this->plugin->normalizeConfig($config);
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function toFilesOfATheme(mixed $files): array
+    {
+        if (null === $files || self::NOT_SET === $files) {
+            return self::NOT_SET;
+        }
+
+        // An item left empty is no file
+        return array_values(array_filter($this->toList($files), static fn (mixed $file): bool => null !== $file && false !== $file));
     }
 
     /**

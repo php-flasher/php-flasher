@@ -280,6 +280,8 @@ final class ConfigurationTest extends TestCase
         $expected = $this->processConfiguration([$first]);
         $this->assertSame('Mine', $expected['presets']['created']['message']);
         $this->assertSame(['/build/amber.css'], $expected['themes']['amber']['styles']);
+        $this->assertSame(['/build/toastr.js'], $expected['plugins']['toastr']['scripts']);
+        $this->assertSame(['closeButton' => true], $expected['plugins']['toastr']['options']);
         $this->assertSame(['/vendor/flasher/themes/amber/amber.min.js'], $expected['themes']['amber']['scripts']);
 
         $this->assertEquals($expected, $this->processConfiguration([$first, []]));
@@ -335,6 +337,7 @@ final class ConfigurationTest extends TestCase
         yield 'two options' => [[$plugin(['options' => ['timeout' => 1000]]), ['options' => ['position' => 'top-left']]], ['options' => ['timeout' => 1000, 'position' => 'top-left']]];
         yield 'a script, the root last' => [[$plugin(['scripts' => ['/a.js']]), ['scripts' => ['/b.js']]], ['scripts' => ['/b.js']]];
         yield 'a script, the plugin last' => [[['scripts' => '/b.js'], $plugin(['scripts' => '/a.js'])], ['scripts' => ['/a.js']]];
+        yield 'no script, the plugin last' => [[['scripts' => ['/b.js']], $plugin(['scripts' => []])], ['scripts' => []]];
         yield 'a script, both in a file' => [[['scripts' => ['/b.js'], ...$plugin(['scripts' => ['/a.js']])]], ['scripts' => ['/a.js', '/b.js']]];
         yield 'a script, the plugins as a list' => [[['scripts' => ['/b.js'], 'plugins' => [['name' => 'flasher', 'scripts' => ['/a.js']]]]], ['scripts' => ['/a.js', '/b.js']]];
         yield 'a script, then nothing' => [[$plugin(['scripts' => ['/a.js']]), []], ['scripts' => ['/a.js']]];
@@ -404,6 +407,16 @@ final class ConfigurationTest extends TestCase
             ['presets' => ['created' => ['options' => ['timeout' => 3000]]]],
             ['presets' => ['created' => ['type' => 'success', 'message' => 'The resource was created', 'options' => ['timeout' => 3000]]]],
         ];
+        yield 'file of a theme that is left empty' => [
+            ['themes' => ['mine' => ['scripts' => [null, '/a.js', false], 'styles' => ['/a.css', false]]]],
+            ['themes' => ['mine' => ['scripts' => ['/a.js'], 'styles' => ['/a.css']]]],
+        ];
+        // The name of an option without its "s" has no effect
+        yield 'theme' => [['theme' => 'amber'], []];
+        yield 'theme, as a map' => [['theme' => ['mine' => ['styles' => '/a.css']]], []];
+        yield 'theme, false' => [['theme' => false], []];
+        yield 'preset' => [['preset' => ['sent' => ['message' => 'Sent']]], []];
+        yield 'plugin' => [['plugin' => 'toastr'], []];
         yield 'themes that are false' => [['themes' => false], []];
         yield 'theme that is false' => [['themes' => ['amazon' => false]], []];
         yield 'own theme that is false' => [['themes' => ['mine' => false]], ['themes' => ['mine' => null]]];
@@ -445,8 +458,8 @@ final class ConfigurationTest extends TestCase
     {
         yield 'list in the list' => [[['/a.js']]];
         yield 'boolean' => [true];
-        yield 'boolean in the list' => [['/a.js', false]];
-        yield 'nothing in the list' => [['/a.js', null]];
+        yield 'boolean in the list' => [['/a.js', true]];
+        yield 'number in the list' => [['/a.js', 1]];
     }
 
     public function testListOfTheEnvironmentIsNotOneFile(): void
