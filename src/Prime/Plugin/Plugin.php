@@ -64,9 +64,26 @@ abstract class Plugin implements PluginInterface
             ...$config,
         ];
 
-        $config['styles'] = (array) $config['styles'];
-        $config['scripts'] = (array) $config['scripts'];
+        $config['styles'] = $this->toList($config['styles']);
+        $config['scripts'] = $this->toList($config['scripts']);
 
         return $config;
+    }
+
+    /**
+     * The first version had a list of files for "cdn" and another one for "local".
+     *
+     * @return string[]
+     */
+    private function toList(mixed $files): array
+    {
+        $files = (array) $files;
+
+        if ([] !== array_filter($files, is_array(...))) {
+            $files = array_merge(...array_map(static fn (mixed $file): array => array_values((array) $file), array_values($files)));
+        }
+
+        /** @var string[] $files */
+        return $files;
     }
 }

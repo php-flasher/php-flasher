@@ -132,7 +132,17 @@ final class LegacyFlashBagConfigTest extends TestCase
         yield 'cached by v1, with themes' => [['default' => 'flasher', 'themes' => []], true];
         yield 'cached by v1, without the conversion' => [['default' => 'flasher', 'flash_bag' => ['enabled' => false, 'mapping' => $mapping]], false];
         yield 'cached before the themes' => [['default' => 'flasher', 'inject_assets' => true, 'plugins' => ['flasher' => []], 'presets' => []], true];
+        yield 'cached by v1, with its styles' => [['default' => 'flasher', 'styles' => ['cdn' => ['https://cdn.example.com/flasher.min.css'], 'local' => ['/vendor/flasher/flasher.min.css']]], true];
+        yield 'no preset' => [['default' => 'flasher', 'plugins' => ['flasher' => []], 'themes' => [], 'filter' => [], 'flash_bag' => []], true];
+        yield 'no filter' => [['default' => 'flasher', 'plugins' => ['flasher' => []], 'themes' => [], 'presets' => [], 'flash_bag' => []], true];
+        yield 'options of a library that was not installed' => [(new FlasherPlugin())->normalizeConfig(['plugins' => ['noty' => ['options' => ['timeout' => 1000]]]]), true];
+        yield 'a library that is false' => [(new FlasherPlugin())->normalizeConfig(['plugins' => ['noty' => false]]), true];
         yield 'a library first' => [['plugins' => ['noty' => ['scripts' => ['/vendor/flasher/flasher-noty.min.js']]], 'themes' => [], 'presets' => []], true];
+    }
+
+    public function testFileThatV1PublishedIsRead(): void
+    {
+        $this->assertDangerIsShownOnceAsAnError();
     }
 
     public function testCachedConfigurationKeepsWhatItSays(): void
@@ -225,6 +235,16 @@ final class LegacyFlashBagConfigTest extends TestCase
 
         match ($this->name()) {
             'testMessageIsShownOnceAfterARedirect' => $app['config']->set('flasher.flash_bag', ['enabled' => true, 'mapping' => $mapping]),
+            'testFileThatV1PublishedIsRead' => $app['config']->set('flasher', [
+                'default' => 'flasher',
+                'root_script' => ['cdn' => 'https://cdn.example.com/flasher.min.js', 'local' => '/vendor/flasher/flasher.min.js'],
+                'styles' => ['cdn' => 'https://cdn.example.com/flasher.min.css', 'local' => '/vendor/flasher/flasher.min.css'],
+                'use_cdn' => true,
+                'auto_translate' => true,
+                'auto_render' => true,
+                'flash_bag' => ['enabled' => true, 'mapping' => $mapping],
+                'filter_criteria' => ['limit' => 5],
+            ]),
             'testLegacyFlashBagCanBeDisabledWithoutMapping' => $app['config']->set('flasher.flash_bag', ['enabled' => false]),
             'testMessageIsShownOnceWithAConfigurationCachedByThePreviousRelease' => $this->cacheConfiguration($app, ['enabled' => true, 'mapping' => $mapping]),
             'testCachedLegacyFlashBagCanBeDisabled' => $this->cacheConfiguration($app, ['enabled' => false, 'mapping' => $mapping]),

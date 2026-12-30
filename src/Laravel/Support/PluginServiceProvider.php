@@ -60,6 +60,7 @@ abstract class PluginServiceProvider extends ServiceProvider
         $config = $this->app->make('config');
 
         $key = 'flasher' === $alias ? $alias : "flasher.plugins.$alias";
+        $current = $config->get($key, []);
         /**
          * @var array{
          *      scripts?: string|string[],
@@ -67,7 +68,7 @@ abstract class PluginServiceProvider extends ServiceProvider
          *      options?: array<string, mixed>,
          *  } $current
          */
-        $current = $config->get($key) ?? [];
+        $current = \is_array($current) ? $current : [];
 
         // A configuration cached before the package was installed, or by an old release, misses a part: it is completed
         if ($this->app instanceof CachesConfiguration && $this->app->configurationIsCached() && $this->isComplete($current)) {
@@ -78,15 +79,17 @@ abstract class PluginServiceProvider extends ServiceProvider
     }
 
     /**
-     * @param array{plugins?: array<string, mixed>|null, themes?: mixed, presets?: mixed, ...} $config
+     * @param array<string, mixed> $config
      */
     private function isComplete(array $config): bool
     {
         if ('flasher' === $this->plugin->getAlias()) {
-            return isset($config['plugins']['flasher'], $config['themes'], $config['presets']);
+            $plugins = $config['plugins'] ?? null;
+
+            return \is_array($plugins) && isset($plugins['flasher'], $config['themes'], $config['presets'], $config['filter'], $config['flash_bag']);
         }
 
-        return [] !== $config;
+        return isset($config['scripts'], $config['styles'], $config['options']);
     }
 
     protected function afterRegister(): void

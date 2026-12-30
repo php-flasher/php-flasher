@@ -592,4 +592,29 @@ final class FlasherPluginTest extends TestCase
         $this->assertSame($empty, $presets['mine']);
         $this->assertSame('The resource was updated', $presets['updated']['message']);
     }
+
+    /**
+     * @param list<mixed> $expected
+     */
+    #[DataProvider('filesProvider')]
+    public function testFilesAreAList(mixed $files, array $expected): void
+    {
+        /** @var string[] $files */
+        $config = (new FlasherPlugin())->normalizeConfig(['styles' => $files, 'scripts' => $files]);
+
+        $this->assertSame($expected, $config['styles']);
+        $this->assertSame($expected, $config['scripts']);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, list<mixed>}>
+     */
+    public static function filesProvider(): iterable
+    {
+        yield 'a file' => ['/a.css', ['/a.css']];
+        yield 'nothing' => [null, []];
+        yield 'false' => [false, [false]];
+        yield 'the lists of v1' => [['cdn' => ['/a.css', '/b.css'], 'local' => ['/c.css']], ['/a.css', '/b.css', '/c.css']];
+        yield 'an empty list of v1' => [['cdn' => [], 'local' => '/c.css'], ['/c.css']];
+    }
 }
