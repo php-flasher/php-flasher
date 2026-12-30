@@ -92,15 +92,21 @@ final class HtmlPresenterTest extends TestCase
                         }
                     };
 
-                    const isBeforeTurboRender = () => {
+                    const isBeforeTheBody = () => {
                         const script = document.currentScript;
 
-                        return Boolean(window.Turbo && document.documentElement.hasAttribute('aria-busy') && script && script.parentNode === document.head);
+                        return Boolean(window.Turbo && document.readyState !== 'loading' && script && script.parentNode === document.head);
                     };
 
                     const addScriptAndRender = (options) => {
-                        if (isBeforeTurboRender()) {
-                            document.addEventListener('turbo:render', () => addScriptAndRender(options), { once: true });
+                        if (isBeforeTheBody()) {
+                            const events = ['turbo:render', 'livewire:navigated'];
+                            const start = () => {
+                                events.forEach(event => document.removeEventListener(event, start));
+                                addScriptAndRender(options);
+                            };
+
+                            events.forEach(event => document.addEventListener(event, start));
 
                             return;
                         }
@@ -440,7 +446,7 @@ final class HtmlPresenterTest extends TestCase
 
         return <<<JAVASCRIPT
             document.addEventListener('livewire:navigating', () => {
-                document.querySelectorAll('.fl-wrapper, .notyf, .notyf-announcer, .noty_layout, #toast-container').forEach(el => el.remove());
+                document.querySelectorAll('.fl-wrapper, .noty_modal, .notyf[data-turbo-temporary], .notyf-announcer[data-turbo-temporary], .noty_layout[data-turbo-temporary], #toast-container[data-turbo-temporary]').forEach(el => el.remove());
             });
         JAVASCRIPT;
     }

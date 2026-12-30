@@ -63,8 +63,9 @@ final class HtmlPresenter implements PresenterInterface
         // The script holds no line comment: some applications remove the ends of line of their pages.
         // - The tag of the main script may be there already, from another block or from the page, and not have run yet.
         // - A navigation may replace the scripts of the page: the document stays, with its listeners.
-        // - Turbo runs the scripts of the next head while the body of the page it leaves is still there. It marks the
-        //   document as busy during a visit, and other libraries that load a page do not.
+        // - Turbo runs the scripts of the next head while the body of the page it leaves is still there. Livewire may
+        //   load a page too: the first of the two that says it is done is the one that did.
+        // - The attribute on a container says that PHPFlasher made it: the application may have one of the same name.
         // - Turbo keeps the page it leaves, and runs the scripts of its body again when the visitor comes back.
 
         return $html.<<<JAVASCRIPT
@@ -119,15 +120,21 @@ final class HtmlPresenter implements PresenterInterface
                         }
                     };
 
-                    const isBeforeTurboRender = () => {
+                    const isBeforeTheBody = () => {
                         const script = document.currentScript;
 
-                        return Boolean(window.Turbo && document.documentElement.hasAttribute('aria-busy') && script && script.parentNode === document.head);
+                        return Boolean(window.Turbo && document.readyState !== 'loading' && script && script.parentNode === document.head);
                     };
 
                     const addScriptAndRender = (options) => {
-                        if (isBeforeTurboRender()) {
-                            document.addEventListener('turbo:render', () => addScriptAndRender(options), { once: true });
+                        if (isBeforeTheBody()) {
+                            const events = ['turbo:render', 'livewire:navigated'];
+                            const start = () => {
+                                events.forEach(event => document.removeEventListener(event, start));
+                                addScriptAndRender(options);
+                            };
+
+                            events.forEach(event => document.addEventListener(event, start));
 
                             return;
                         }
@@ -196,7 +203,7 @@ final class HtmlPresenter implements PresenterInterface
 
         return <<<JAVASCRIPT
             document.addEventListener('livewire:navigating', () => {
-                document.querySelectorAll('.fl-wrapper, .notyf, .notyf-announcer, .noty_layout, #toast-container').forEach(el => el.remove());
+                document.querySelectorAll('.fl-wrapper, .noty_modal, .notyf[data-turbo-temporary], .notyf-announcer[data-turbo-temporary], .noty_layout[data-turbo-temporary], #toast-container[data-turbo-temporary]').forEach(el => el.remove());
             });
         JAVASCRIPT;
     }

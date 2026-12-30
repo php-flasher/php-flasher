@@ -49,4 +49,23 @@ describe('the page that Livewire keeps for the back button', () => {
         expect(document.body.textContent).toContain('Second')
         expect(document.body.textContent).not.toContain('First')
     })
+
+    it('should keep the containers of the application', () => {
+        const html = '<div id="toast-container">Mine</div><div class="notyf">Mine</div><div class="noty_layout">Mine</div>'
+        document.body.innerHTML = html
+
+        document.dispatchEvent(new CustomEvent('livewire:navigating'))
+
+        expect(document.body.innerHTML).toBe(html)
+    })
+
+    it('should not keep the layer that Noty puts over the page', () => {
+        const first = envelope('noty', 'First')
+        new NotyPlugin().renderEnvelopes([{ ...first, options: { ...first.options, modal: true } }])
+        expect(document.querySelector('.noty_modal')).not.toBeNull()
+
+        document.dispatchEvent(new CustomEvent('livewire:navigating'))
+
+        expect(document.body.innerHTML).toBe('<main>Page</main>')
+    })
 })
