@@ -1,0 +1,44 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import jQuery from 'jquery'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { Envelope } from '@flasher/flasher/types'
+import NotyPlugin from '@flasher/flasher-noty/noty'
+import NotyfPlugin from '@flasher/flasher-notyf/notyf'
+import ToastrPlugin from '@flasher/flasher-toastr/toastr'
+
+const presenter = readFileSync(resolve(__dirname, '../../src/Prime/Response/Presenter/HtmlPresenter.php'), 'utf8')
+const [, listener] = presenter.match(/(document\.addEventListener\('livewire:navigating'[\s\S]*?\n\s+\}\);)/) as RegExpMatchArray
+
+const envelope = (plugin: string, message: string): Envelope => ({ type: 'success', message, title: '', options: { timeout: false }, metadata: { plugin } })
+
+describe('the page that Livewire keeps for the back button', () => {
+    beforeAll(() => {
+        Object.assign(window, { $: jQuery, jQuery })
+        // eslint-disable-next-line no-new-func
+        new Function(listener)()
+    })
+
+    beforeEach(() => {
+        document.body.innerHTML = '<main>Page</main>'
+    })
+
+    it.each([
+        ['noty', () => new NotyPlugin()],
+        ['notyf', () => new NotyfPlugin()],
+        ['toastr', () => new ToastrPlugin()],
+    ])('should hold no notification of %s, and the next page shows its own', (name, create) => {
+        const plugin = create()
+        plugin.renderEnvelopes([envelope(name, 'First')])
+        expect(document.body.textContent).toContain('First')
+
+        // Livewire copies the page once this event is sent: a copy has no timer and no listener
+        document.dispatchEvent(new CustomEvent('livewire:navigating'))
+        expect(document.body.innerHTML).toBe('<main>Page</main>')
+
+        document.body.replaceWith(document.createElement('body'))
+        plugin.renderEnvelopes([envelope(name, 'Second')])
+        expect(document.body.textContent).toContain('Second')
+        expect(document.body.textContent).not.toContain('First')
+    })
+})

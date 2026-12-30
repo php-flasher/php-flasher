@@ -179,7 +179,7 @@ final class ResponseManagerTest extends TestCase
 
         return <<<JAVASCRIPT
             document.addEventListener('livewire:navigating', () => {
-                document.querySelectorAll('.fl-wrapper').forEach(el => el.remove());
+                document.querySelectorAll('.fl-wrapper, .notyf, .notyf-announcer, .noty_layout, #toast-container').forEach(el => el.remove());
             });
         JAVASCRIPT;
     }

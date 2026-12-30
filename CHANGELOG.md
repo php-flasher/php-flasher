@@ -40,6 +40,7 @@
 * fix [Flasher] Show no notification a second time on the back button with Turbo.
 * fix [Flasher] Count in a `limit` the notifications that are shown, and not the ones the page already holds.
 * fix [Notyf] Show the notifications after a navigation with Turbo or with `wire:navigate`. Nothing was shown once the first page had shown one.
+* fix [Laravel] Show no notification of Notyf, Noty or Toastr a second time on the back button with `wire:navigate`. It stayed on the page.
 
 ## [v2.6.5](https://github.com/php-flasher/php-flasher/compare/v2.6.4...v2.6.5) - 2026-12-29
 
