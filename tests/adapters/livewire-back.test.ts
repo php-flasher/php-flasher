@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import jQuery from 'jquery'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Envelope } from '@flasher/flasher/types'
 import NotyPlugin from '@flasher/flasher-noty/noty'
 import NotyfPlugin from '@flasher/flasher-notyf/notyf'
@@ -15,7 +15,7 @@ const envelope = (plugin: string, message: string): Envelope => ({ type: 'succes
 
 describe('the page that Livewire keeps for the back button', () => {
     beforeAll(() => {
-        Object.assign(window, { $: jQuery, jQuery, matchMedia: () => ({ matches: false, addEventListener: () => {} }) })
+        Object.assign(window, { $: jQuery, jQuery, matchMedia: () => ({ matches: false, addEventListener: () => {} }), scrollTo: () => {} })
         // Nothing has a size here, and SweetAlert closes what is visible
         Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, value: 1 })
         // eslint-disable-next-line no-new-func
@@ -27,7 +27,14 @@ describe('the page that Livewire keeps for the back button', () => {
     })
 
     beforeEach(() => {
+        // A timer of a library would end after the page of the tests is gone
+        vi.useFakeTimers()
         document.body.innerHTML = '<main>Page</main>'
+    })
+
+    afterEach(() => {
+        vi.clearAllTimers()
+        vi.useRealTimers()
     })
 
     it.each([
