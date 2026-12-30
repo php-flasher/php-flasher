@@ -75,6 +75,12 @@ final class RenderDirectiveTest extends TestCase
         $this->testScriptHasTheNonceWhateverThePageIs(200, []);
     }
 
+    #[DefineEnvironment('leaveInjectAssetsEmpty')]
+    public function testScriptHasTheNonceWhenTheOptionOfTheAssetsIsEmpty(): void
+    {
+        $this->testScriptHasTheNonceWhateverThePageIs(200, []);
+    }
+
     /**
      * @param array<string, mixed> $config
      */
@@ -106,6 +112,11 @@ final class RenderDirectiveTest extends TestCase
     protected function injectNoAsset(Application $app): void
     {
         $app['config']->set('flasher.inject_assets', false);
+    }
+
+    protected function leaveInjectAssetsEmpty(Application $app): void
+    {
+        $app['config']->set('flasher.inject_assets', null);
     }
 
     #[DataProvider('changedPageProvider')]

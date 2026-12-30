@@ -72,8 +72,14 @@ final class FlasherServiceProvider extends PluginServiceProvider
         $this->registerCommands();
         $this->loadTranslationsFrom(__DIR__.'/Translation/lang', 'flasher');
         $this->loadViewsFrom(__DIR__.'/Resources/views', 'flasher');
-        $this->registerMiddlewares();
         $this->callAfterResolving('blade.compiler', $this->registerBladeDirectives(...));
+
+        // The configuration was cached before the package was installed: nothing can be shown until it is cached again
+        if (null === $this->getConfig()) {
+            return;
+        }
+
+        $this->registerMiddlewares();
         $this->registerLivewire();
     }
 
@@ -237,11 +243,6 @@ final class FlasherServiceProvider extends PluginServiceProvider
 
     private function registerFlasherMiddleware(): void
     {
-        // The configuration was cached before the package was installed: nothing can be shown until it is cached again
-        if (null === $this->getConfig('inject_assets')) {
-            return;
-        }
-
         $this->app->singleton(FlasherMiddleware::class, static function (Application $app) {
             $config = $app->make('config');
 

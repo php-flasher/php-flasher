@@ -11,6 +11,7 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\Attributes\DefineEnvironment;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -102,6 +103,13 @@ final class LegacyFlashBagConfigTest extends TestCase
         $this->get('/page')->assertOk()->assertSee('Hello');
     }
 
+    public function testLivewireStartsWithAConfigurationCachedBeforeTheInstallation(): void
+    {
+        $this->assertNull($this->app['config']->get('flasher'));
+        $this->assertTrue($this->app->resolved('livewire'));
+        $this->assertFalse($this->app->resolved('flasher'));
+    }
+
     public function testLegacyFlashBagCanBeDisabledWithoutMapping(): void
     {
         $this->assertFalse($this->app['config']->get('flasher.flash_bag'));
@@ -156,6 +164,14 @@ final class LegacyFlashBagConfigTest extends TestCase
         $this->assertFalse($session->has('danger'));
     }
 
+    protected function getPackageProviders($app): array
+    {
+        $providers = parent::getPackageProviders($app);
+
+        // Livewire is made before the package starts
+        return str_starts_with($this->name(), 'testLivewire') ? [LivewireServiceProvider::class, ...$providers] : $providers;
+    }
+
     /**
      * What a test sets here is what the package reads. Once "defineEnvironment" is called, it has read it and is not
      * started: a provider of the application changes the configuration there.
@@ -171,7 +187,8 @@ final class LegacyFlashBagConfigTest extends TestCase
             'testLegacyFlashBagCanBeDisabledWithoutMapping' => $app['config']->set('flasher.flash_bag', ['enabled' => false]),
             'testMessageIsShownOnceWithAConfigurationCachedByThePreviousRelease' => $this->cacheConfiguration($app, ['enabled' => true, 'mapping' => $mapping]),
             'testCachedLegacyFlashBagCanBeDisabled' => $this->cacheConfiguration($app, ['enabled' => false, 'mapping' => $mapping]),
-            'testPageWorksWithAConfigurationCachedBeforeTheInstallation' => $this->cacheConfiguration($app, null),
+            'testPageWorksWithAConfigurationCachedBeforeTheInstallation',
+            'testLivewireStartsWithAConfigurationCachedBeforeTheInstallation' => $this->cacheConfiguration($app, null),
             default => null,
         };
     }
