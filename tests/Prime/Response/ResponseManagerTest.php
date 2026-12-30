@@ -105,7 +105,19 @@ final class ResponseManagerTest extends TestCase
                         }
                     };
 
+                    const isBeforeTurboRender = () => {
+                        const script = document.currentScript;
+
+                        return Boolean(window.Turbo && document.documentElement.hasAttribute('aria-busy') && script && script.parentNode === document.head);
+                    };
+
                     const addScriptAndRender = (options) => {
+                        if (isBeforeTurboRender()) {
+                            document.addEventListener('turbo:render', () => addScriptAndRender(options), { once: true });
+
+                            return;
+                        }
+
                         const mainScript = "";
 
                         const existingTag = document.querySelector('script[src="' + mainScript + '"]');
@@ -123,12 +135,6 @@ final class ResponseManagerTest extends TestCase
 
                             document.head.appendChild(tag);
                         }
-                    };
-
-                    const isBeforeTurboRender = () => {
-                        const script = document.currentScript;
-
-                        return Boolean(window.Turbo && script && script.parentNode === document.head && document.readyState !== 'loading');
                     };
 
                     const addRenderListener = () => {
@@ -150,14 +156,7 @@ final class ResponseManagerTest extends TestCase
                     const options = [];
                     options.push({"envelopes":[{"title":"PHPFlasher","message":"success message","type":"success","options":[],"metadata":{"created_at":"2023-02-05 16:22:50","id":"1111"}},{"title":"yoeunes/toastr","message":"warning message","type":"warning","options":[],"metadata":{"created_at":"2023-02-06 16:22:50","id":"2222"}}],"scripts":[],"styles":[],"options":[],"context":[]});
                     /** {--FLASHER_REPLACE_ME--} **/
-                    const start = () => addScriptAndRender(mergeOptions(...options));
-
-                    if (isBeforeTurboRender()) {
-                        document.addEventListener('turbo:render', start, { once: true });
-                    } else {
-                        start();
-                    }
-
+                    addScriptAndRender(mergeOptions(...options));
                     addRenderListener();
                 })(window, document);
             </script>

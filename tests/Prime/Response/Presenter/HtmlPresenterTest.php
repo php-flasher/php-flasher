@@ -92,7 +92,19 @@ final class HtmlPresenterTest extends TestCase
                         }
                     };
 
+                    const isBeforeTurboRender = () => {
+                        const script = document.currentScript;
+
+                        return Boolean(window.Turbo && document.documentElement.hasAttribute('aria-busy') && script && script.parentNode === document.head);
+                    };
+
                     const addScriptAndRender = (options) => {
+                        if (isBeforeTurboRender()) {
+                            document.addEventListener('turbo:render', () => addScriptAndRender(options), { once: true });
+
+                            return;
+                        }
+
                         const mainScript = "";
 
                         const existingTag = document.querySelector('script[src="' + mainScript + '"]');
@@ -110,12 +122,6 @@ final class HtmlPresenterTest extends TestCase
 
                             document.head.appendChild(tag);
                         }
-                    };
-
-                    const isBeforeTurboRender = () => {
-                        const script = document.currentScript;
-
-                        return Boolean(window.Turbo && script && script.parentNode === document.head && document.readyState !== 'loading');
                     };
 
                     const addRenderListener = () => {
@@ -137,14 +143,7 @@ final class HtmlPresenterTest extends TestCase
                     const options = [];
                     options.push({"envelopes":[{"title":"PHPFlasher","message":"success message","type":"success","options":[],"metadata":[]},{"title":"yoeunes\/toastr","message":"warning message","type":"warning","options":[],"metadata":[]}],"scripts":[],"styles":[],"options":[],"context":[]});
                     /** {--FLASHER_REPLACE_ME--} **/
-                    const start = () => addScriptAndRender(mergeOptions(...options));
-
-                    if (isBeforeTurboRender()) {
-                        document.addEventListener('turbo:render', start, { once: true });
-                    } else {
-                        start();
-                    }
-
+                    addScriptAndRender(mergeOptions(...options));
                     addRenderListener();
                 })(window, document);
             </script>
@@ -310,6 +309,8 @@ final class HtmlPresenterTest extends TestCase
         $this->assertSame(1, preg_match('/options\.push\((.*)\);/', $html, $matches));
         /** @var array{envelopes: list<array{message: string}>, rendered: list<array{id: string}>} $options */
         $options = json_decode($matches[1], true, 512, \JSON_THROW_ON_ERROR);
+        // The browser reads a list: with a key left out, it would be an object
+        $this->assertTrue(array_is_list($options['envelopes']));
         $this->assertSame(['Second'], array_column($options['envelopes'], 'message'));
         $this->assertSame([['id' => '11']], $options['rendered']);
 

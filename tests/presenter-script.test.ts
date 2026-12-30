@@ -91,22 +91,29 @@ describe('inline script of the HTML presenter', () => {
     })
 
     describe('in the head of a page that Turbo loads', () => {
-        const runInHead = (message: string) => {
+        const runIn = (parent: HTMLElement, message: string) => {
             const script = document.createElement('script')
-            document.head.appendChild(script)
+            parent.appendChild(script)
             Object.defineProperty(document, 'currentScript', { configurable: true, value: script })
             runBlock(message)
             delete (document as any).currentScript
+            script.remove()
         }
+
+        beforeEach(() => {
+            // What Turbo says of a page it loads
+            ;(window as any).Turbo = {}
+            document.documentElement.setAttribute('aria-busy', 'true')
+        })
 
         afterEach(() => {
             delete (window as any).Turbo
+            document.documentElement.removeAttribute('aria-busy')
         })
 
         it('should wait for the body of that page', () => {
-            ;(window as any).Turbo = {}
             const rendered = finishLoading()
-            runInHead('Second')
+            runIn(document.head, 'Second')
             expect(rendered()).toEqual([])
 
             document.dispatchEvent(new CustomEvent('turbo:render'))
@@ -114,17 +121,33 @@ describe('inline script of the HTML presenter', () => {
             expect(rendered()).toEqual(['Second'])
         })
 
+        it('should wait and then load the main script', () => {
+            runIn(document.head, 'Second')
+            expect(document.querySelectorAll('script[src]')).toHaveLength(0)
+
+            document.dispatchEvent(new CustomEvent('turbo:render'))
+            expect(finishLoading()()).toEqual(['Second'])
+        })
+
         it('should not wait without Turbo', () => {
+            delete (window as any).Turbo
             const rendered = finishLoading()
-            runInHead('First')
+            runIn(document.head, 'First')
+
+            expect(rendered()).toEqual(['First'])
+        })
+
+        it('should not wait when something else than Turbo loads the page', () => {
+            document.documentElement.removeAttribute('aria-busy')
+            const rendered = finishLoading()
+            runIn(document.head, 'First')
 
             expect(rendered()).toEqual(['First'])
         })
 
         it('should not wait in the body', () => {
-            ;(window as any).Turbo = {}
             const rendered = finishLoading()
-            runBlock('First')
+            runIn(document.body, 'First')
 
             expect(rendered()).toEqual(['First'])
         })

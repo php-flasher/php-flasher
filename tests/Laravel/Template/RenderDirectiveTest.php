@@ -111,23 +111,23 @@ final class RenderDirectiveTest extends TestCase
     #[DataProvider('changedPageProvider')]
     public function testPageThatChangesAfterItsTemplateShowsTheMessageOnce(string $pattern, string $replacement): void
     {
-        $this->app->instance('change', new class($pattern, $replacement) {
-            public function __construct(private readonly string $pattern, private readonly string $replacement)
-            {
-            }
-
-            public function handle(Request $request, \Closure $next): Response
-            {
-                $response = $next($request);
-
-                return $response->setContent((string) preg_replace($this->pattern, $this->replacement, (string) $response->getContent()));
-            }
-        });
+        $this->app->instance('change', $this->changePage($pattern, $replacement));
 
         $page = $this->visit('@flasher_render', fn () => $this->flasher()->hops(2)->success('Saved'), self::POLICY, middleware: ['web', 'change']);
 
         $this->assertSame(['Saved'], $this->messages((string) $page->getContent()));
         $this->assertScriptOfTheMessageHasTheNonce($page);
+    }
+
+    #[DataProvider('changedPageProvider')]
+    public function testMessagePrintedByTheApplicationIsShownOnceWhenThePageChanges(string $pattern, string $replacement): void
+    {
+        $this->app->instance('change', $this->changePage($pattern, $replacement));
+
+        $page = $this->visit("{!! app('flasher')->render('html') !!}", fn () => $this->flasher()->hops(2)->success('Saved'), ['Cache-Control' => 'public, max-age=60'], middleware: ['web', 'change']);
+
+        $this->assertSame(['Saved'], $this->messages((string) $page->getContent()));
+        $this->assertSame('no-cache, private', $page->headers->get('Cache-Control'));
     }
 
     /**
@@ -598,5 +598,24 @@ final class RenderDirectiveTest extends TestCase
         }
 
         return $messages;
+    }
+
+    /**
+     * A middleware that changes the page once its template is rendered.
+     */
+    private function changePage(string $pattern, string $replacement): object
+    {
+        return new class($pattern, $replacement) {
+            public function __construct(private readonly string $pattern, private readonly string $replacement)
+            {
+            }
+
+            public function handle(Request $request, \Closure $next): Response
+            {
+                $response = $next($request);
+
+                return $response->setContent((string) preg_replace($this->pattern, $this->replacement, (string) $response->getContent()));
+            }
+        };
     }
 }
