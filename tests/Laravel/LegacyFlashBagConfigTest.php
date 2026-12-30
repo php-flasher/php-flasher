@@ -131,10 +131,11 @@ final class LegacyFlashBagConfigTest extends TestCase
         yield 'cached by v1' => [['default' => 'flasher', 'flash_bag' => ['enabled' => true, 'mapping' => $mapping]], true];
         yield 'cached by v1, with themes' => [['default' => 'flasher', 'themes' => []], true];
         yield 'cached by v1, without the conversion' => [['default' => 'flasher', 'flash_bag' => ['enabled' => false, 'mapping' => $mapping]], false];
-        yield 'cached before the themes' => [['default' => 'flasher', 'inject_assets' => true, 'plugins' => ['flasher' => []], 'presets' => []], true];
+        // One part at a time: the others do not have it completed
+        foreach (['plugins', 'themes', 'presets', 'filter', 'flash_bag'] as $key) {
+            yield "all but \"$key\"" => [array_diff_key((new FlasherPlugin())->normalizeConfig(), [$key => true]), true];
+        }
         yield 'cached by v1, with its styles' => [['default' => 'flasher', 'styles' => ['cdn' => ['https://cdn.example.com/flasher.min.css'], 'local' => ['/vendor/flasher/flasher.min.css']]], true];
-        yield 'no preset' => [['default' => 'flasher', 'plugins' => ['flasher' => []], 'themes' => [], 'filter' => [], 'flash_bag' => []], true];
-        yield 'no filter' => [['default' => 'flasher', 'plugins' => ['flasher' => []], 'themes' => [], 'presets' => [], 'flash_bag' => []], true];
         yield 'options of a library that was not installed' => [(new FlasherPlugin())->normalizeConfig(['plugins' => ['noty' => ['options' => ['timeout' => 1000]]]]), true];
         yield 'a library that is false' => [(new FlasherPlugin())->normalizeConfig(['plugins' => ['noty' => false]]), true];
         yield 'a library first' => [['plugins' => ['noty' => ['scripts' => ['/vendor/flasher/flasher-noty.min.js']]], 'themes' => [], 'presets' => []], true];
