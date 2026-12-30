@@ -42,6 +42,7 @@ final class TagReaderTest extends TestCase
         yield 'no tag' => ['a text', []];
         yield 'page' => ['<head><link href="a.css"></head><body></body>', [['link', '<link href="a.css">', 6], ['/head', '</head>', 25], ['/body', '</body>', 38]]];
         yield 'any case' => ['<LINK></HEAD></Body>', [['link', '<LINK>', 0], ['/head', '</HEAD>', 6], ['/body', '</Body>', 13]]];
+        yield 'any case, with a content' => ['<SCRIPT>"</head>"</Script></HEAD>', [['script', '<SCRIPT>"</head>"</Script>', 0], ['/head', '</HEAD>', 26]]];
         yield 'space in an end tag' => ["</head ></body\n>", [['/head', '</head >', 0], ['/body', "</body\n>", 8]]];
         yield 'script with its content' => ['<script a="b">if (a < b) {}</script>', [['script', '<script a="b">if (a < b) {}</script>', 0]]];
         yield 'style with its content' => ['<style>a > b {}</style >', [['style', '<style>a > b {}</style >', 0]]];

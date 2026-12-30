@@ -307,7 +307,7 @@ final class HtmlPresenterTest extends TestCase
         $this->assertStringContainsString('<script type="text/javascript" class="flasher-js"', $html);
 
         $this->assertSame(1, preg_match('/options\.push\((.*)\);/', $html, $matches));
-        /** @var array{envelopes: list<array{message: string}>, rendered: list<array{id: string}>} $options */
+        /** @var array{envelopes: array<int, array{message: string}>, rendered: list<array{id: string}>} $options */
         $options = json_decode($matches[1], true, 512, \JSON_THROW_ON_ERROR);
         // The browser reads a list: with a key left out, it would be an object
         $this->assertTrue(array_is_list($options['envelopes']));

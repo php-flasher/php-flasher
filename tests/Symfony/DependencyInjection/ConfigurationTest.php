@@ -287,12 +287,16 @@ final class ConfigurationTest extends TestCase
             'options' => ['timeout' => 2000],
             'presets' => ['archived' => ['message' => 'Archived']],
             'themes' => ['amber' => ['scripts' => []]],
+            'styles' => ['/build/other.css'],
         ]]);
 
         $expected['options']['timeout'] = 2000;
         $expected['plugins']['flasher']['options']['timeout'] = 2000;
         $expected['presets']['archived'] = ['type' => 'info', 'message' => 'Archived', 'options' => []];
         $expected['themes']['amber']['scripts'] = [];
+        // A list takes the place of the first one
+        $expected['styles'] = ['/build/other.css'];
+        $expected['plugins']['flasher']['styles'] = ['/build/other.css'];
 
         $this->assertEquals($expected, $config);
     }
