@@ -98,7 +98,7 @@ final class LegacyFlashBagConfigTest extends TestCase
      * @param array<string, mixed>|null $config
      */
     #[DataProvider('partialCacheProvider')]
-    public function testMessageIsShownWithACachedConfigurationThatMissesAPart(?array $config, bool $converted): void
+    public function testMessageIsShownWithACachedConfigurationThatMissesAPart(?array $config, bool $converted, string $kept = ''): void
     {
         $this->assertSame($converted, $this->app->bound(SessionMiddleware::class));
 
@@ -118,21 +118,22 @@ final class LegacyFlashBagConfigTest extends TestCase
         // The default theme and the library have each of their files
         $noty = new NotyPlugin();
         foreach ([(new FlasherPlugin())->getStyles(), ...(array) $noty->getStyles(), ...(array) $noty->getScripts()] as $file) {
-            $this->assertStringContainsString(trim((string) json_encode($file), '"'), $page);
+            $this->assertStringContainsString($this->inJson($file), $page);
         }
+        $this->assertStringContainsString($kept, $page);
 
         $this->assertSame([], $this->getMessages((string) $this->get('/page')->assertOk()->getContent()));
     }
 
     /**
-     * @return iterable<string, array{array<string, mixed>|null, bool}>
+     * @return iterable<string, array{0: array<string, mixed>|null, 1: bool, 2?: string}> what is cached, whether the messages of Laravel are read, and a part of the page
      */
     public static function partialCacheProvider(): iterable
     {
         $mapping = ['error' => ['error', 'danger']];
 
         yield 'cached before the installation' => [null, true];
-        yield 'one key set by the application' => [['main_script' => '/build/flasher.js'], true];
+        yield 'one key set by the application' => [['main_script' => '/build/flasher.js'], true, 'flasher.js'];
         yield 'cached by v1' => [['default' => 'flasher', 'flash_bag' => ['enabled' => true, 'mapping' => $mapping]], true];
         yield 'cached by v1, with themes' => [['default' => 'flasher', 'themes' => []], true];
         yield 'cached by v1, without the conversion' => [['default' => 'flasher', 'flash_bag' => ['enabled' => false, 'mapping' => $mapping]], false];
@@ -140,8 +141,8 @@ final class LegacyFlashBagConfigTest extends TestCase
         foreach (['plugins', 'themes', 'presets', 'filter', 'flash_bag'] as $key) {
             yield "all but \"$key\"" => [array_diff_key((new FlasherPlugin())->normalizeConfig(), [$key => true]), true];
         }
-        yield 'cached by v1, with its styles' => [['default' => 'flasher', 'styles' => ['cdn' => ['https://cdn.example.com/flasher.min.css'], 'local' => ['/vendor/flasher/flasher.min.css']]], true];
-        yield 'options of a library that was not installed' => [(new FlasherPlugin())->normalizeConfig(['plugins' => ['noty' => ['options' => ['timeout' => 1000]]]]), true];
+        yield 'cached by v1, with its styles' => [['default' => 'flasher', 'styles' => ['cdn' => ['https://cdn.example.com/flasher.min.css'], 'local' => ['/vendor/flasher/flasher.min.css']]], true, 'cdn.example.com'];
+        yield 'options of a library that was not installed' => [(new FlasherPlugin())->normalizeConfig(['plugins' => ['noty' => ['options' => ['timeout' => 1000]]]]), true, '"noty":{"timeout":1000}'];
         yield 'a library that is false' => [(new FlasherPlugin())->normalizeConfig(['plugins' => ['noty' => false]]), true];
         $noty = (new NotyPlugin())->normalizeConfig([]);
         foreach (['scripts', 'styles'] as $key) {
@@ -152,7 +153,9 @@ final class LegacyFlashBagConfigTest extends TestCase
 
     public function testFileThatV1PublishedIsRead(): void
     {
-        $this->assertDangerIsShownOnceAsAnError();
+        $page = $this->assertFlashIsShownOnceAsAnError('failure');
+
+        $this->assertStringContainsString($this->inJson('https://cdn.example.com/flasher.min.css'), $page);
     }
 
     public function testCachedConfigurationKeepsWhatItSays(): void
@@ -252,7 +255,7 @@ final class LegacyFlashBagConfigTest extends TestCase
                 'use_cdn' => true,
                 'auto_translate' => true,
                 'auto_render' => true,
-                'flash_bag' => ['enabled' => true, 'mapping' => $mapping],
+                'flash_bag' => ['enabled' => true, 'mapping' => ['error' => ['failure']]],
                 'filter_criteria' => ['limit' => 5],
             ]),
             'testLegacyFlashBagCanBeDisabledWithoutMapping' => $app['config']->set('flasher.flash_bag', ['enabled' => false]),
@@ -339,9 +342,17 @@ final class LegacyFlashBagConfigTest extends TestCase
 
     private function assertDangerIsShownOnceAsAnError(): void
     {
+        $this->assertFlashIsShownOnceAsAnError('danger');
+    }
+
+    /**
+     * @return string the page that shows it
+     */
+    private function assertFlashIsShownOnceAsAnError(string $key): string
+    {
         $this->app['config']->set('app.key', str_repeat('k', 32));
-        Route::middleware('web')->get('/save', static fn () => redirect('/page')->with('danger', 'Nope'));
-        Route::middleware('web')->get('/page', static fn () => '<html><head></head><body>'.json_encode(session('danger')).'</body></html>');
+        Route::middleware('web')->get('/save', static fn () => redirect('/page')->with($key, 'Nope'));
+        Route::middleware('web')->get('/page', static fn () => '<html><head></head><body>'.json_encode(session($key)).'</body></html>');
 
         $this->get('/save')->assertRedirect('/page');
 
@@ -350,6 +361,13 @@ final class LegacyFlashBagConfigTest extends TestCase
         $this->assertStringContainsString('<body>null', $page);
 
         $this->assertSame([], $this->getMessages((string) $this->get('/page')->assertOk()->getContent()));
+
+        return $page;
+    }
+
+    private function inJson(string $text): string
+    {
+        return trim((string) json_encode($text), '"');
     }
 
     /**
