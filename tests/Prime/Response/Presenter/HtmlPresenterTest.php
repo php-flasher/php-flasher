@@ -36,9 +36,10 @@ final class HtmlPresenterTest extends TestCase
 
         $scriptTagWithNonce = '';
         $livewireListener = $this->getLivewireListenerScript();
+        $navigateOnce = class_exists(LivewireManager::class) ? ' data-navigate-once' : '';
 
         $response = <<<JAVASCRIPT
-            <script type="text/javascript" class="flasher-js" data-navigate-once>
+            <script type="text/javascript" class="flasher-js"{$navigateOnce}>
                 (function(window, document) {
                     const isObject = (value) => typeof value === 'object' && value !== null;
 
@@ -286,7 +287,8 @@ final class HtmlPresenterTest extends TestCase
 
         $result = $presenter->render($response);
 
-        $this->assertStringContainsString('<script type="text/javascript" class="flasher-js" data-navigate-once>', $result);
+        $navigateOnce = class_exists(LivewireManager::class) ? ' data-navigate-once' : '';
+        $this->assertStringContainsString("<script type=\"text/javascript\" class=\"flasher-js\"{$navigateOnce}>", $result);
     }
 
     public function testRenderEmbedsPrefixedMainScriptWhenPublicPathIsConfigured(): void
