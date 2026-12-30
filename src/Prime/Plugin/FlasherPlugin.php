@@ -349,6 +349,10 @@ final class FlasherPlugin extends Plugin
             'info' => ['info', 'notice', 'alert'],
         ];
 
+        if (\array_key_exists('flash_bag', $config)) {
+            $config['flash_bag'] = $this->unwrapLegacyFlashBag($config['flash_bag']);
+        }
+
         if (!\array_key_exists('flash_bag', $config) || true === $config['flash_bag']) {
             $config['flash_bag'] = $mapping;
         }
@@ -360,6 +364,59 @@ final class FlasherPlugin extends Plugin
         $config['flash_bag'] = array_merge($mapping, $config['flash_bag']);
 
         return $config;
+    }
+
+    /**
+     * Older published configs used flash_bag.enabled and flash_bag.mapping.
+     * Cached Laravel config skips normalizeConfig(), so callers that read the
+     * raw value need the same conversion.
+     *
+     * @return bool|array<string, string[]>
+     */
+    public function unwrapLegacyFlashBag(mixed $flashBag): bool|array
+    {
+        if (\is_bool($flashBag)) {
+            return $flashBag;
+        }
+
+        if (!\is_array($flashBag)) {
+            return false;
+        }
+
+        if (\array_key_exists('enabled', $flashBag) && \array_key_exists('mapping', $flashBag) && \is_array($flashBag['mapping'])) {
+            if (false === $flashBag['enabled']) {
+                return false;
+            }
+
+            return $this->flashBagAliasMap($flashBag['mapping']);
+        }
+
+        return $this->flashBagAliasMap($flashBag);
+    }
+
+    /**
+     * @param array<array-key, mixed> $flashBag
+     *
+     * @return array<string, string[]>
+     */
+    private function flashBagAliasMap(array $flashBag): array
+    {
+        $mapping = [];
+
+        foreach ($flashBag as $type => $aliases) {
+            if (!\is_string($type) || !\is_array($aliases)) {
+                continue;
+            }
+
+            $mapping[$type] = [];
+            foreach ($aliases as $alias) {
+                if (\is_string($alias)) {
+                    $mapping[$type][] = $alias;
+                }
+            }
+        }
+
+        return $mapping;
     }
 
     /**

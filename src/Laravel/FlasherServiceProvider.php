@@ -255,20 +255,54 @@ final class FlasherServiceProvider extends PluginServiceProvider
 
     private function registerSessionMiddleware(): void
     {
-        if (!$this->getConfig('flash_bag')) {
+        if (false === $this->flashBagMapping()) {
             return;
         }
 
-        $this->app->singleton(SessionMiddleware::class, static function (Application $app) {
-            $config = $app->make('config');
-
+        $this->app->singleton(SessionMiddleware::class, function (Application $app) {
             $flasher = $app->make('flasher');
-            $mapping = $config->get('flasher.flash_bag', []) ?: [];
+            $mapping = $this->flashBagMapping();
 
-            return new SessionMiddleware(new RequestExtension($flasher, $mapping));
+            return new SessionMiddleware(new RequestExtension($flasher, \is_array($mapping) ? $mapping : []));
         });
 
         $this->pushMiddlewareToGroup(SessionMiddleware::class);
+    }
+
+    /**
+     * @return false|array<string, string[]>
+     */
+    private function flashBagMapping(): false|array
+    {
+        $flashBag = $this->getConfig('flash_bag');
+
+        if ($this->plugin instanceof FlasherPlugin) {
+            $flashBag = $this->plugin->unwrapLegacyFlashBag($flashBag);
+        }
+
+        if (true === $flashBag) {
+            return [];
+        }
+
+        if (!\is_array($flashBag) || [] === $flashBag) {
+            return false;
+        }
+
+        $mapping = [];
+        foreach ($flashBag as $type => $aliases) {
+            if (!\is_string($type) || !\is_array($aliases)) {
+                continue;
+            }
+
+            $mapping[$type] = [];
+            foreach ($aliases as $alias) {
+                if (\is_string($alias)) {
+                    $mapping[$type][] = $alias;
+                }
+            }
+        }
+
+        return [] === $mapping ? false : $mapping;
     }
 
     private function pushMiddlewareToGroup(string $middleware): void

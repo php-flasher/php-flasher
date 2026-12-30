@@ -277,6 +277,42 @@ final class FlasherPluginTest extends TestCase
         $this->assertArrayHasKey('success', $config['flash_bag']);
     }
 
+    public function testNormalizeConfigUnwrapsLegacyFlashBag(): void
+    {
+        $plugin = new FlasherPlugin();
+        $config = $plugin->normalizeConfig([
+            'flash_bag' => [
+                'enabled' => true,
+                'mapping' => [
+                    'success' => ['success', 'ok'],
+                    'error' => ['error', 'danger'],
+                ],
+            ],
+        ]);
+
+        $this->assertIsArray($config['flash_bag']);
+        $this->assertArrayNotHasKey('enabled', $config['flash_bag']);
+        $this->assertArrayNotHasKey('mapping', $config['flash_bag']);
+        $this->assertSame(['success', 'ok'], $config['flash_bag']['success']);
+        $this->assertSame(['error', 'danger'], $config['flash_bag']['error']);
+        $this->assertSame(['warning', 'alarm'], $config['flash_bag']['warning']);
+    }
+
+    public function testNormalizeConfigDisablesLegacyFlashBag(): void
+    {
+        $plugin = new FlasherPlugin();
+        $config = $plugin->normalizeConfig([
+            'flash_bag' => [
+                'enabled' => false,
+                'mapping' => [
+                    'success' => ['success'],
+                ],
+            ],
+        ]);
+
+        $this->assertFalse($config['flash_bag']);
+    }
+
     public function testNormalizeConfigWithPresetsAsStrings(): void
     {
         $plugin = new FlasherPlugin();
