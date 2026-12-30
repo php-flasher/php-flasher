@@ -436,7 +436,7 @@ class UserComponent extends Component
     #[On('sweetalert:confirmed')]
     public function onConfirmed(array $payload): void
     {
-        // Delete the user here
+        // The browser sends this event: check that the visitor may delete the user, then delete it here
 
         flash()->info('User successfully deleted.');
     }

@@ -106,7 +106,7 @@ use Livewire\Attributes\On;
 #[On('sweetalert:confirmed')]
 public function onConfirmed(array $payload): void
 {
-    // User clicked confirm button
+    // The browser sends this event: check that the visitor may do it
     $this->performAction();
 }
 

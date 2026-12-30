@@ -138,7 +138,7 @@
         renderOptions(options) {
             try {
                 this.sweetalert = this.sweetalert || Swal.mixin(Object.assign({ timer: (options.timer || 10000), timerProgressBar: (options.timerProgressBar || true) }, options));
-                this.setupTurboCompatibility();
+                this.closeBeforeNavigation();
             }
             catch (error) {
                 console.error('PHPFlasher SweetAlert: Error applying options', error);
@@ -166,8 +166,8 @@
                 });
             }
         }
-        setupTurboCompatibility() {
-            document.addEventListener('turbo:before-cache', () => {
+        closeBeforeNavigation() {
+            const close = () => {
                 if (Swal.isVisible()) {
                     const popup = Swal.getPopup();
                     if (popup) {
@@ -175,7 +175,9 @@
                     }
                     Swal.close();
                 }
-            });
+            };
+            document.addEventListener('turbo:before-cache', close);
+            document.addEventListener('livewire:navigating', close);
         }
         dispatchResultEvent(promise, envelope) {
             if (promise) {

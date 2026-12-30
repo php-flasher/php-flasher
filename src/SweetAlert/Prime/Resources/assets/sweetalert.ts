@@ -31,7 +31,7 @@ export default class SweetAlertPlugin extends AbstractPlugin {
                 ...options,
             } as SweetAlertOptions)
 
-            this.setupTurboCompatibility()
+            this.closeBeforeNavigation()
         } catch (error) {
             console.error('PHPFlasher SweetAlert: Error applying options', error)
         }
@@ -63,8 +63,9 @@ export default class SweetAlertPlugin extends AbstractPlugin {
         }
     }
 
-    private setupTurboCompatibility(): void {
-        document.addEventListener('turbo:before-cache', () => {
+    // Turbo and Livewire keep a copy of the page for the back button
+    private closeBeforeNavigation(): void {
+        const close = () => {
             if (Swal.isVisible()) {
                 const popup = Swal.getPopup()
                 if (popup) {
@@ -73,7 +74,10 @@ export default class SweetAlertPlugin extends AbstractPlugin {
 
                 Swal.close()
             }
-        })
+        }
+
+        document.addEventListener('turbo:before-cache', close)
+        document.addEventListener('livewire:navigating', close)
     }
 
     private dispatchResultEvent(

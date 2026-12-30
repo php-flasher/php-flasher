@@ -19,7 +19,7 @@
 * fix [Flasher] Mark a response `private` when a nonce is added to it or when it shows a notification, and remove its `ETag` and `Last-Modified` headers. With a notification, `max-age` becomes `no-cache`.
 * fix [Symfony] Keep the options of a configuration file when another file has a `flasher` section. The second one put the default values back.
 * fix [Symfony] Use the `criteria`, `presenter` and `context` of the `flasher` component. They were ignored.
-* fix [Symfony] Leave the notifications to the next page when the profiler is opened on a site in a folder. The profiler showed them.
+* fix [Symfony] Leave the notifications to the next page when the profiler is opened on a site in a folder. The profiler showed them. If your `config/packages/flasher.yaml` lists `excluded_paths`, write there the new expressions `'#^[^?]*/_profiler(/|\?|$)#'` and `'#^[^?]*/_fragment(/|\?|$)#'`.
 * fix [Symfony] Replace the parameters of a message that has no translation.
 * fix [Symfony] Replace `:name` with the parameter `name` in a message that has a translation.
 * fix [Symfony] Forget the notifications added without a session once the response is sent, with FrankenPHP, Swoole or RoadRunner.
@@ -35,14 +35,14 @@
 * fix [Laravel] Run the action of a notification once in a Livewire component after a visit with `wire:navigate`. It ran once per page visited when the pages print the notifications in their body.
 * fix [Laravel] Drop a stored notification that cannot be read. Each page of the visitor failed until the end of the session.
 * fix [Laravel] Run the action of a notification only in the Livewire component whose update brought it. It ran in all the components of the page that have the same name.
-* fix [Laravel] Keep a notification for the next page when a Livewire component redirects while another one is updated. It was lost.
+* fix [Laravel] Keep for the next page the notification of a Livewire component updated after another one that redirects. It was lost.
 * fix [Laravel] Give the scripts for Livewire the nonce of the Content Security Policy.
 * fix [Laravel] Install the package in an application that has no `web` middleware group.
 * fix [Flasher] Show the notification of a page that Turbo loads. It went in the page that Turbo leaves, and came back there with the back button.
 * fix [Flasher] Show no notification a second time on the back button with Turbo.
 * fix [Flasher] Count in a `limit` the notifications that are shown, and not the ones the page already holds.
 * fix [Notyf] Show the notifications after a navigation with Turbo or with `wire:navigate`. Nothing was shown once the first page had shown one.
-* fix [Laravel] Show no notification of Notyf, Noty or Toastr a second time on the back button with `wire:navigate`. It stayed on the page.
+* fix [Laravel] Show no notification of Notyf, Noty, SweetAlert or Toastr a second time on the back button with `wire:navigate`. It stayed on the page.
 
 ### Deprecated
 

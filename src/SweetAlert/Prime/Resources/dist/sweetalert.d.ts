@@ -6,6 +6,6 @@ export default class SweetAlertPlugin extends AbstractPlugin {
     renderOptions(options: Options): void;
     private renderEnvelope;
     private initializeSweetAlert;
-    private setupTurboCompatibility;
+    private closeBeforeNavigation;
     private dispatchResultEvent;
 }
