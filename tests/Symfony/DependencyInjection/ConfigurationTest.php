@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Flasher\Tests\Symfony\DependencyInjection;
 
+use Flasher\Prime\FlasherInterface;
 use Flasher\Prime\Plugin\FlasherPlugin;
 use Flasher\Symfony\DependencyInjection\Configuration;
 use Flasher\Tests\Symfony\Fixtures\FlasherKernel;
@@ -336,6 +337,11 @@ final class ConfigurationTest extends TestCase
         yield 'public path left empty' => [['public_path' => null], []];
     }
 
+    public function testPublicPathLeftEmptyIsAText(): void
+    {
+        $this->assertSame('', $this->processConfiguration([['public_path' => null]])['public_path']);
+    }
+
     #[DataProvider('invalidFileProvider')]
     public function testFilesOfAThemeAreStrings(mixed $files): void
     {
@@ -373,13 +379,28 @@ final class ConfigurationTest extends TestCase
 
     public function testFileOfAThemeComesFromTheEnvironment(): void
     {
+        $_ENV['THEME_STYLE'] = '/build/mine.css';
+        $_ENV['THEME_SCRIPT'] = '/build/mine.js';
+
         $kernel = new FlasherKernel(configs: [['themes' => ['mine' => ['styles' => '%env(THEME_STYLE)%', 'scripts' => ['%env(THEME_SCRIPT)%']]]]]);
         $kernel->boot();
-        $this->assertTrue($kernel->getContainer()->has('flasher'));
-        $kernel->shutdown();
 
-        // Symfony registers an exception handler when a debug kernel boots
-        restore_exception_handler();
+        try {
+            $flasher = $kernel->getContainer()->get('flasher');
+            $this->assertInstanceOf(FlasherInterface::class, $flasher);
+            $flasher->use('theme.mine')->success('Saved');
+            $response = $flasher->render('array');
+
+            $this->assertIsArray($response);
+            $this->assertSame(['/build/mine.css'], $response['styles']);
+            $this->assertSame(['/build/mine.js'], $response['scripts']);
+        } finally {
+            unset($_ENV['THEME_STYLE'], $_ENV['THEME_SCRIPT']);
+            $kernel->shutdown();
+
+            // Symfony registers an exception handler when a debug kernel boots
+            restore_exception_handler();
+        }
     }
 
     /**

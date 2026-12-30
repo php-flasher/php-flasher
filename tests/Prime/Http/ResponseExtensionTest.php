@@ -939,6 +939,7 @@ final class ResponseExtensionTest extends TestCase
         yield 'nonce, no cache header' => [$nonces, $empty, null, null];
 
         yield 'message, public' => [[], $message, 'public, max-age=60', 'no-cache, private'];
+        yield 'message, kept without asking' => [[], $message, 'private, immutable, stale-while-revalidate=30, stale-if-error=60', 'private, no-cache'];
         yield 'message, kept by the browser' => [[], $message, 'private, max-age=60', 'private, no-cache'];
         yield 'message, kept by nobody' => [[], $message, 'no-store, private', 'no-store, private'];
         yield 'message, default of the frameworks' => [[], $message, 'no-cache, private', 'no-cache, private'];

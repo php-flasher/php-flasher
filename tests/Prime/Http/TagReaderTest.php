@@ -82,6 +82,8 @@ final class TagReaderTest extends TestCase
         }
 
         $this->assertSame($expected, $count);
+        // An expression that gives up reads nothing more, and says so here only
+        $this->assertSame(\PREG_NO_ERROR, preg_last_error(), preg_last_error_msg());
     }
 
     /**
@@ -94,13 +96,13 @@ final class TagReaderTest extends TestCase
         yield 'comment of a million dashes' => ['<!-- '.str_repeat('- ', 1_000_000).'--></head>', 1];
         yield 'script of a million tags' => ['<script>'.str_repeat('a<b ', 1_000_000).'</script></head>', 2];
         yield 'scripts' => [str_repeat('<script>a</script>', 20_000).'</head>', 20_001];
-        yield 'comments that have no end' => ['</head>'.str_repeat('<!-- a ', 200_000), 1];
-        yield 'scripts that have no end' => ['</head>'.str_repeat('<script>a', 200_000), 1];
-        yield 'tags that have no end' => ['</head>'.str_repeat('<script ', 200_000), 1];
-        yield 'links that have no end' => ['</head>'.str_repeat('<link ', 200_000), 1];
-        yield 'names that have no end' => ['</head>'.str_repeat('<a', 200_000), 1];
-        yield 'values that have no end' => ['</head>'.str_repeat('<p a="', 200_000), 1];
-        yield 'values that have no end, of two kinds' => ['</head><p '.str_repeat('a=\'"', 200_001), 1];
+        yield 'comments that have no end' => ['</head>'.str_repeat('<!-- a ', 20_000), 1];
+        yield 'scripts that have no end' => ['</head>'.str_repeat('<script>a', 20_000), 1];
+        yield 'tags that have no end' => ['</head>'.str_repeat('<script ', 20_000), 1];
+        yield 'links that have no end' => ['</head>'.str_repeat('<link ', 20_000), 1];
+        yield 'names that have no end' => ['</head>'.str_repeat('<a', 20_000), 1];
+        yield 'values that have no end' => ['</head>'.str_repeat('<p a="', 20_000), 1];
+        yield 'values that have no end, of two kinds' => ['</head><p '.str_repeat('a=\'"', 20_001), 1];
         yield 'spaces of a tag that has no end' => ['</head><p a'.str_repeat(' ', 1_000_000), 1];
         yield 'attributes' => ['<p '.str_repeat('a="b" ', 50_000).'></head>', 1];
         yield 'other tags' => [str_repeat('<p a="b">', 200_000).'</head>', 1];

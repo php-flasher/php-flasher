@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Flasher\Tests\Symfony\Fixtures;
 
+use Flasher\Prime\Container\FlasherContainer;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
@@ -34,6 +35,8 @@ final class FlasherKernel extends Kernel
 
         if ($isBooted) {
             (new Filesystem())->remove($this->folder);
+            // The first container given stays: the next test would read the files of this kernel
+            FlasherContainer::reset();
         }
     }
 
