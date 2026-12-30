@@ -25,7 +25,11 @@ export default class SweetAlertPlugin extends AbstractPlugin {
 
     public renderOptions(options: Options): void {
         try {
-            this.sweetalert = this.sweetalert || Swal.mixin({
+            if (this.sweetalert) {
+                return
+            }
+
+            this.sweetalert = Swal.mixin({
                 timer: (options.timer || 10000) as unknown,
                 timerProgressBar: (options.timerProgressBar || true) as unknown,
                 ...options,

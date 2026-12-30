@@ -190,6 +190,16 @@ describe('SweetAlertPlugin', () => {
             )
         })
 
+        it('should listen to the navigations once', () => {
+            const listen = vi.spyOn(document, 'addEventListener')
+
+            plugin.renderOptions({})
+            plugin.renderOptions({})
+
+            expect(listen.mock.calls.map(([event]) => event)).toEqual(['turbo:before-cache', 'livewire:navigating'])
+            listen.mockRestore()
+        })
+
         it('should handle errors gracefully', () => {
             const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
             mockMixin.mockImplementationOnce(() => {

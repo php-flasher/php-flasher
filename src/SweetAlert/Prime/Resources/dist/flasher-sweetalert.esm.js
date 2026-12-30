@@ -134,7 +134,10 @@ class SweetAlertPlugin extends AbstractPlugin {
     }
     renderOptions(options) {
         try {
-            this.sweetalert = this.sweetalert || Swal.mixin(Object.assign({ timer: (options.timer || 10000), timerProgressBar: (options.timerProgressBar || true) }, options));
+            if (this.sweetalert) {
+                return;
+            }
+            this.sweetalert = Swal.mixin(Object.assign({ timer: (options.timer || 10000), timerProgressBar: (options.timerProgressBar || true) }, options));
             this.closeBeforeNavigation();
         }
         catch (error) {
