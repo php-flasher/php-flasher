@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Flasher\Tests\Laravel;
 
 use Flasher\Laravel\Middleware\SessionMiddleware;
+use Flasher\Noty\Prime\NotyPlugin;
 use Flasher\Prime\FlasherInterface;
 use Flasher\Prime\Plugin\FlasherPlugin;
 use Illuminate\Contracts\Session\Session;
@@ -114,7 +115,11 @@ final class LegacyFlashBagConfigTest extends TestCase
 
         $page = (string) $this->get('/page')->assertOk()->assertSee('Hello')->getContent();
         $this->assertSame([['success', 'Saved'], ['success', 'Sent']], $this->getMessages($page));
-        $this->assertStringContainsString('flasher-noty.min.js', $page);
+        // The default theme and the library have each of their files
+        $noty = new NotyPlugin();
+        foreach ([(new FlasherPlugin())->getStyles(), ...(array) $noty->getStyles(), ...(array) $noty->getScripts()] as $file) {
+            $this->assertStringContainsString(trim((string) json_encode($file), '"'), $page);
+        }
 
         $this->assertSame([], $this->getMessages((string) $this->get('/page')->assertOk()->getContent()));
     }
@@ -138,7 +143,11 @@ final class LegacyFlashBagConfigTest extends TestCase
         yield 'cached by v1, with its styles' => [['default' => 'flasher', 'styles' => ['cdn' => ['https://cdn.example.com/flasher.min.css'], 'local' => ['/vendor/flasher/flasher.min.css']]], true];
         yield 'options of a library that was not installed' => [(new FlasherPlugin())->normalizeConfig(['plugins' => ['noty' => ['options' => ['timeout' => 1000]]]]), true];
         yield 'a library that is false' => [(new FlasherPlugin())->normalizeConfig(['plugins' => ['noty' => false]]), true];
-        yield 'a library first' => [['plugins' => ['noty' => ['scripts' => ['/vendor/flasher/flasher-noty.min.js']]], 'themes' => [], 'presets' => []], true];
+        $noty = (new NotyPlugin())->normalizeConfig([]);
+        foreach (['scripts', 'styles'] as $key) {
+            yield "all but the $key of a library" => [(new FlasherPlugin())->normalizeConfig(['plugins' => ['noty' => array_diff_key($noty, [$key => true])]]), true];
+        }
+        yield 'all but the default library' => [['plugins' => ['noty' => $noty]] + (new FlasherPlugin())->normalizeConfig(), true];
     }
 
     public function testFileThatV1PublishedIsRead(): void
