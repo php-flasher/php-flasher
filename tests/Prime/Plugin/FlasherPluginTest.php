@@ -582,4 +582,14 @@ final class FlasherPluginTest extends TestCase
         $this->assertSame('success', $config['presets']['saved']['type']);
         $this->assertSame('Done', $config['presets']['saved']['message']);
     }
+
+    public function testPresetThatIsFalseHasNoMessage(): void
+    {
+        $presets = (new FlasherPlugin())->normalizeConfig(['presets' => ['created' => false, 'mine' => false]])['presets'];
+
+        $empty = ['type' => 'info', 'message' => '', 'options' => []];
+        $this->assertEquals($empty, $presets['created']);
+        $this->assertEquals($empty, $presets['mine']);
+        $this->assertSame('The resource was updated', $presets['updated']['message']);
+    }
 }

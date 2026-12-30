@@ -231,7 +231,7 @@ final class FlasherPlugin extends Plugin
      *     scripts: string[],
      *     styles: string[],
      *     options: array<string, mixed>,
-     *     presets?: array<string, string|array<string, mixed>>,
+     *     presets?: array<string, false|string|array<string, mixed>>,
      *     plugins: array<string, mixed>,
      * } $config
      *
@@ -248,6 +248,11 @@ final class FlasherPlugin extends Plugin
         foreach ($config['presets'] ?? [] as $name => $options) {
             if (\is_string($options)) {
                 $options = ['message' => $options];
+            }
+
+            // Turned off: it keeps its name, and has no message
+            if (false === $options) {
+                $options = ['type' => Type::INFO, 'message' => ''];
             }
 
             $config['presets'][$name] = $options;

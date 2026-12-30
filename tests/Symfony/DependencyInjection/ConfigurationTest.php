@@ -280,6 +280,7 @@ final class ConfigurationTest extends TestCase
         $expected = $this->processConfiguration([$first]);
         $this->assertSame('Mine', $expected['presets']['created']['message']);
         $this->assertSame(['/build/amber.css'], $expected['themes']['amber']['styles']);
+        $this->assertSame(['/vendor/flasher/themes/amber/amber.min.js'], $expected['themes']['amber']['scripts']);
 
         $this->assertEquals($expected, $this->processConfiguration([$first, []]));
 
@@ -345,6 +346,7 @@ final class ConfigurationTest extends TestCase
             ['presets' => ['created' => ['options' => ['timeout' => 3000]]]],
             ['presets' => ['created' => ['type' => 'success', 'message' => 'The resource was created', 'options' => ['timeout' => 3000]]]],
         ];
+        yield 'preset that is false' => [['presets' => ['created' => false]], ['presets' => ['created' => ['type' => 'info', 'message' => '']]]];
         yield 'message of a preset' => [['presets' => ['sent' => 'Sent']], ['presets' => ['sent' => ['message' => 'Sent']]]];
         yield 'list of presets' => [
             ['presets' => [['name' => 'created', 'type' => 'info', 'message' => 'Mine']]],

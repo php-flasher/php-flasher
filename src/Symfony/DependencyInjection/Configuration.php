@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Flasher\Symfony\DependencyInjection;
 
+use Flasher\Prime\Notification\Type;
 use Flasher\Prime\Plugin\FlasherPlugin;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
@@ -122,6 +123,10 @@ final readonly class Configuration implements ConfigurationInterface
                         ->beforeNormalization()
                             ->ifString()
                             ->then(static fn (string $message): array => ['message' => $message])
+                        ->end()
+                        ->beforeNormalization()
+                            ->ifTrue(static fn (mixed $preset): bool => false === $preset)
+                            ->then(static fn (): array => ['type' => Type::INFO, 'message' => ''])
                         ->end()
                         ->children()
                             ->scalarNode('type')
