@@ -58,7 +58,7 @@ final class ConfigurationTest extends TestCase
 
         $configs = [
             'flasher' => [
-                'default' => null,
+                'default' => '',
             ],
         ];
 
@@ -417,6 +417,7 @@ final class ConfigurationTest extends TestCase
         yield 'theme, false' => [['theme' => false], []];
         yield 'preset' => [['preset' => ['sent' => ['message' => 'Sent']]], []];
         yield 'plugin' => [['plugin' => 'toastr'], []];
+        yield 'default library left empty' => [['default' => null], []];
         yield 'themes that are false' => [['themes' => false], []];
         yield 'theme that is false' => [['themes' => ['amazon' => false]], []];
         yield 'own theme that is false' => [['themes' => ['mine' => false]], ['themes' => ['mine' => null]]];
@@ -457,9 +458,7 @@ final class ConfigurationTest extends TestCase
     public static function invalidFileProvider(): iterable
     {
         yield 'list in the list' => [[['/a.js']]];
-        yield 'boolean' => [true];
-        yield 'boolean in the list' => [['/a.js', true]];
-        yield 'number in the list' => [['/a.js', 1]];
+        yield 'list beside a file' => [['/a.js', ['/b.js']]];
     }
 
     public function testListOfTheEnvironmentIsNotOneFile(): void

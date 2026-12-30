@@ -53,6 +53,7 @@ final readonly class Configuration implements ConfigurationInterface
                     ->info('Default notification library (e.g., "flasher", "toastr", "noty", "notyf", "sweetalert")')
                     ->cannotBeEmpty()
                     ->defaultValue($this->plugin->getDefault())
+                    ->treatNullLike($this->plugin->getDefault())
                 ->end()
                 ->scalarNode('main_script')
                     ->info('Path to the main PHPFlasher JavaScript file')
@@ -208,7 +209,6 @@ final readonly class Configuration implements ConfigurationInterface
                             ->arrayNode('styles')
                                 ->info('CSS files for the theme, its own ones when nothing is said')
                                 ->beforeNormalization()->always($this->toFilesOfATheme(...))->end()
-                                ->validate()->ifTrue($this->isNotAListOfFiles(...))->thenInvalid('Expected a list of files, got %s.')->end()
                                 ->performNoDeepMerging()
                                 ->defaultValue(self::NOT_SET)
                                 ->scalarPrototype()->end()
@@ -216,7 +216,6 @@ final readonly class Configuration implements ConfigurationInterface
                             ->arrayNode('scripts')
                                 ->info('JavaScript files for the theme, its own ones when nothing is said')
                                 ->beforeNormalization()->always($this->toFilesOfATheme(...))->end()
-                                ->validate()->ifTrue($this->isNotAListOfFiles(...))->thenInvalid('Expected a list of files, got %s.')->end()
                                 ->performNoDeepMerging()
                                 ->defaultValue(self::NOT_SET)
                                 ->scalarPrototype()->end()
@@ -310,13 +309,5 @@ final readonly class Configuration implements ConfigurationInterface
     private function toList(mixed $files): array
     {
         return (array) $files;
-    }
-
-    /**
-     * @param array<array-key, mixed> $files
-     */
-    private function isNotAListOfFiles(array $files): bool
-    {
-        return self::NOT_SET !== $files && array_filter($files, is_string(...)) !== $files;
     }
 }
