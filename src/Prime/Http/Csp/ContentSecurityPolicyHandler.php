@@ -63,16 +63,29 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
     }
 
     /**
-     * A script of the page can ask for a part of it with the nonces of this page. The page itself always has new ones:
-     * the headers of its request are the choice of the visitor.
-     *
      * @return array{csp_script_nonce: string, csp_style_nonce: string}|null
      */
     private function getGivenNonces(RequestInterface $request, ?ResponseInterface $response): ?array
     {
-        $isPage = $response?->isHtml() && !$request->isXmlHttpRequest();
+        return $this->getRequestNonces($request, $response) ?? ($response ? $this->getHeaderNonces($response) : null);
+    }
 
-        return ($isPage ? null : $this->getHeaderNonces($request)) ?? ($response ? $this->getHeaderNonces($response) : null);
+    /**
+     * The headers of the request are the choice of the visitor: a page has its own nonces, and only a part of it that
+     * XMLHttpRequest asks for, or an update of Livewire, has the ones of these headers.
+     *
+     * @return array{csp_script_nonce: string, csp_style_nonce: string}|null
+     */
+    private function getRequestNonces(RequestInterface $request, ?ResponseInterface $response): ?array
+    {
+        // The answer to Livewire has no policy: a response that gets one is not an update
+        if (!$request->isXmlHttpRequest() && ($response instanceof ResponseInterface || !$request->hasHeader('X-Livewire'))) {
+            return null;
+        }
+
+        $nonces = $this->getHeaderNonces($request);
+
+        return null !== $nonces && $this->isNonce($nonces['csp_script_nonce']) && $this->isNonce($nonces['csp_style_nonce']) ? $nonces : null;
     }
 
     /**
@@ -84,15 +97,10 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
             return null;
         }
 
-        $script = (string) $object->getHeader(self::SCRIPT_NONCE_HEADER);
-        $style = (string) $object->getHeader(self::STYLE_NONCE_HEADER);
-
-        // A visitor can send these headers: only a nonce goes in the page and in its policy
-        if (!$this->isNonce($script) || !$this->isNonce($style)) {
-            return null;
-        }
-
-        return ['csp_script_nonce' => $script, 'csp_style_nonce' => $style];
+        return [
+            'csp_script_nonce' => (string) $object->getHeader(self::SCRIPT_NONCE_HEADER),
+            'csp_style_nonce' => (string) $object->getHeader(self::STYLE_NONCE_HEADER),
+        ];
     }
 
     /**
@@ -100,7 +108,7 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
      */
     private function isNonce(string $value): bool
     {
-        return 1 === preg_match('/^[\w+\/-]+={0,2}$/D', $value);
+        return 1 === preg_match('/^[A-Za-z0-9_+\/-]+={0,2}$/D', $value);
     }
 
     private function cleanHeaders(ResponseInterface $response): void

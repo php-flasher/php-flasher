@@ -38,6 +38,7 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
 
     public function testGetNoncesFromRequestHeaders(): void
     {
+        $this->requestMock->method('isXmlHttpRequest')->willReturn(true);
         $this->requestMock->method('hasHeader')->willReturnCallback(function ($headerName) {
             return \in_array($headerName, ['X-PHPFlasher-Script-Nonce', 'X-PHPFlasher-Style-Nonce']);
         });
@@ -55,10 +56,10 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
 
     public function testGetNoncesFromResponseHeaders(): void
     {
-        $this->requestMock->method('hasHeader')->willReturnCallback(function ($headerName) {
+        $this->responseMock->method('hasHeader')->willReturnCallback(function ($headerName) {
             return \in_array($headerName, ['X-PHPFlasher-Script-Nonce', 'X-PHPFlasher-Style-Nonce']);
         });
-        $this->requestMock->method('getHeader')->willReturnCallback(function ($headerName) {
+        $this->responseMock->method('getHeader')->willReturnCallback(function ($headerName) {
             return 'X-PHPFlasher-Script-Nonce' === $headerName ? 'test-script-nonce' : 'test-style-nonce';
         });
 
@@ -78,6 +79,28 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
 
         // The web server adds the policy after the application
         $this->assertSame(['csp_script_nonce' => 'abc', 'csp_style_nonce' => 'def'], $this->cspHandler->updateResponseHeaders($this->requestMock, $this->responseMock));
+    }
+
+    public function testNonceOfTheApplicationIsKeptAsItIs(): void
+    {
+        // The web server puts the nonce of its policy there
+        $this->responseMock->method('hasHeader')->willReturnCallback(static fn (string $name): bool => str_starts_with($name, 'X-PHPFlasher-'));
+        $this->responseMock->method('getHeader')->willReturn('**CSP_NONCE**');
+
+        $this->assertSame(['**CSP_NONCE**', '**CSP_NONCE**'], array_values($this->cspHandler->getNonces($this->requestMock, $this->responseMock)));
+    }
+
+    public function testLivewireUpdateHasTheNonceOfItsPage(): void
+    {
+        $this->nonceGeneratorMock->method('generate')->willReturn('abc');
+        $this->requestMock->method('hasHeader')->willReturn(true);
+        $this->requestMock->method('getHeader')->willReturnOnConsecutiveCalls('0af4', 'bc12', '<b>', 'bc12');
+
+        $this->assertSame(['0af4', 'bc12'], array_values($this->cspHandler->getNonces($this->requestMock)));
+        $this->assertSame(['abc', 'abc'], array_values($this->cspHandler->getNonces($this->requestMock)));
+
+        // A page that says it is an update
+        $this->assertSame(['abc', 'abc'], array_values($this->cspHandler->getNonces($this->requestMock, $this->responseMock)));
     }
 
     public function testGetGeneratedNonces(): void
@@ -145,10 +168,11 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
     }
 
     #[DataProvider('nonceProvider')]
-    public function testNonceOfAHeaderIsANonce(string $script, string $style, bool $accepted): void
+    public function testNonceOfAHeaderIsANonce(string $script, string $style, bool $isPart, bool $accepted): void
     {
         $this->nonceGeneratorMock->method('generate')->willReturn('abc');
-        $this->requestMock->method('hasHeader')->willReturn(true);
+        $this->requestMock->method('isXmlHttpRequest')->willReturn($isPart);
+        $this->requestMock->method('hasHeader')->willReturnCallback(static fn (string $name): bool => 'X-Livewire' !== $name);
         $this->requestMock->method('getHeader')->willReturnCallback(static fn (string $name): string => 'X-PHPFlasher-Script-Nonce' === $name ? $script : $style);
 
         $expected = $accepted ? [$script, $style] : ['abc', 'abc'];
@@ -159,17 +183,18 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, string, bool}>
+     * @return iterable<string, array{string, string, bool, bool}>
      */
     public static function nonceProvider(): iterable
     {
-        yield 'hexadecimal' => ['0af4', 'bc12', true];
-        yield 'base64' => ['aZ09+/8=', 'aZ09-_8==', true];
-        yield 'markup' => ['<!--<script>', 'abc123', false];
-        yield 'quote' => ["a'b", 'abc123', false];
-        yield 'markup in the second one' => ['abc123', '"><b>', false];
-        yield 'end of line' => ["abc\n", 'abc123', false];
-        yield 'empty' => ['', '', false];
+        yield 'hexadecimal' => ['0af4', 'bc12', true, true];
+        yield 'base64' => ['aZ09+/8=', 'aZ09-_8==', true, true];
+        yield 'not asked for by XMLHttpRequest' => ['0af4', 'bc12', false, false];
+        yield 'markup' => ['<!--<script>', 'abc123', true, false];
+        yield 'quote' => ["a'b", 'abc123', true, false];
+        yield 'markup in the second one' => ['abc123', '"><b>', true, false];
+        yield 'end of line' => ["abc\n", 'abc123', true, false];
+        yield 'empty' => ['', '', true, false];
     }
 
     /**
@@ -284,6 +309,7 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
     {
         $nonces = ['csp_script_nonce' => 'random1', 'csp_style_nonce' => 'random2'];
 
+        $this->requestMock->method('isXmlHttpRequest')->willReturn(true);
         $this->requestMock->method('hasHeader')->willReturn(true);
 
         $this->requestMock->expects($this->exactly(2))->method('getHeader')
@@ -322,6 +348,7 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
                 return $i++ ? $nonces['csp_style_nonce'] : $nonces['csp_script_nonce'];
             });
 
+        $this->requestMock->method('isXmlHttpRequest')->willReturn(true);
         $this->requestMock->expects($this->exactly(1))->method('hasHeader')->willReturn(false);
         $this->responseMock->expects($this->exactly(1))->method('hasHeader')->willReturn(false);
 
@@ -843,6 +870,7 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
             return 'nonce'.++$callCount;
         });
 
+        $this->requestMock->method('isXmlHttpRequest')->willReturn(true);
         // First call - nonces from request headers
         $this->requestMock->method('hasHeader')->willReturnCallback(function ($headerName) {
             return \in_array($headerName, ['X-PHPFlasher-Script-Nonce', 'X-PHPFlasher-Style-Nonce']);

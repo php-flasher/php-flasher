@@ -7,7 +7,7 @@
 * fix [Laravel] Print the notifications where `@flasher_render` is. The directive printed nothing and the notifications were lost. Run `php artisan view:clear` after the update, a view compiled before keeps the old directive.
 * fix [Symfony] Open no session for a new visitor without notification. Each HTML page sent a session cookie to a new visitor, and a public page became private. When a cache holds a public page, a notification now waits for the next page the application renders.
 * fix [Flasher] Give the script printed by `@flasher_render`, `<x-flasher />` and `flasher_render()` the nonce of the Content Security Policy. The browser refused it, and no notification was shown.
-* fix [Flasher] Give the nonce on every page that prints the notifications in its template: error pages, refused forms, `excluded_paths`, and applications where `inject_assets` is `false`. A streamed page takes its notifications in the controller. In Laravel, a policy set by a global middleware or by one of the `web` group is not seen: see [Placement and Caching](https://php-flasher.io/laravel/#placement).
+* fix [Flasher] Give the nonce on every page that prints the notifications in its template: error pages, refused forms, `excluded_paths`, and applications where `inject_assets` is `false`. A streamed page takes its notifications in the controller. In Laravel, a page that a middleware returns itself needs its `Content-Type`, and a policy set by a global middleware or by one of the `web` group is not seen: see [Placement and Caching](https://php-flasher.io/laravel/#placement).
 * fix [Flasher] Add a nonce when the policy has `'strict-dynamic'`: the browser then ignores `'unsafe-inline'`.
 * fix [Flasher] Add the notifications to the page itself, and to the script printed by its template. A page that holds `</head>` in a script or in a comment was broken.
 * fix [Flasher] Show a notification on the page of a refused form, sent with the status 422. It waited for the next page.
@@ -15,7 +15,7 @@
 * fix [Flasher] Show a message that is not valid UTF-8. The page, or the Livewire update, failed and its notifications were lost.
 * fix [Flasher] Remove the `Content-Length` header when a notification is added to the page. The end of the page was cut.
 * fix [Flasher] Keep each Content Security Policy of a response that has several.
-* fix [Flasher] Ignore the nonce headers of a request for a page, and when their value is not a nonce. They are only for a part of the page that a script asks for.
+* fix [Flasher] Ignore the headers `X-PHPFlasher-Script-Nonce` and `X-PHPFlasher-Style-Nonce` of the request for a page. Only a request with `X-Requested-With: XMLHttpRequest` and a Livewire update can use them, with values that are nonces.
 * fix [Flasher] Mark a response `private` when a nonce is added to it or when it shows a notification, and remove its `ETag` and `Last-Modified` headers. With a notification, `max-age` becomes `no-cache`.
 * fix [Symfony] Keep the options of a configuration file when another file has a `flasher` section. The second one put the default values back.
 * fix [Symfony] Use the `criteria`, `presenter` and `context` of the `flasher` component. They were ignored.

@@ -406,6 +406,23 @@ final class RenderDirectiveTest extends TestCase
         $this->assertStringNotContainsString('chosen', (string) $response->getContent());
     }
 
+    public function testVisitorDoesNotChooseTheNonceOfAPageThatAMiddlewareReturns(): void
+    {
+        $this->app->instance('page', new class {
+            public function handle(): Response
+            {
+                $page = Blade::render('<html><head></head><body>@flasher_render</body></html>', deleteCachedView: true);
+
+                return new Response($page, 200, ['Content-Security-Policy' => "script-src 'self'"]);
+            }
+        });
+
+        $response = $this->withHeaders(['X-PHPFlasher-Script-Nonce' => 'chosen', 'X-PHPFlasher-Style-Nonce' => 'chosen'])->visit('<p>Hello</p>', middleware: ['web', 'page']);
+
+        $this->assertStringContainsString('class="flasher-js"', (string) $response->getContent());
+        $this->assertStringNotContainsString('chosen', $response->getContent().$response->headers->get('Content-Security-Policy'));
+    }
+
     #[DataProvider('pageProvider')]
     public function testPageWithAMessageIsKeptByNoCache(string $template): void
     {
