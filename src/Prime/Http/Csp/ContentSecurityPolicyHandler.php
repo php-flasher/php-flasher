@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Flasher\Prime\Http\Csp;
 
+use Flasher\Prime\Http\RequestAttributesInterface;
 use Flasher\Prime\Http\RequestInterface;
 use Flasher\Prime\Http\ResponseInterface;
 
@@ -11,6 +12,7 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
 {
     private const SCRIPT_NONCE_HEADER = 'X-PHPFlasher-Script-Nonce';
     private const STYLE_NONCE_HEADER = 'X-PHPFlasher-Style-Nonce';
+    private const ATTRIBUTE = '_flasher_nonces';
 
     private bool $cspDisabled = false;
 
@@ -20,7 +22,7 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
 
     public function getNonces(RequestInterface $request, ?ResponseInterface $response = null): array
     {
-        if ($nonces = $this->getHeaderNonces($request)) {
+        if ($nonces = $this->getRequestNonces($request, $response)) {
             return $nonces;
         }
 
@@ -37,9 +39,8 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
         $response?->setHeader(self::STYLE_NONCE_HEADER, $nonces['csp_style_nonce']);
 
         // A template asks before there is a response: the policy must then get the nonces that are in the page
-        if (!$response instanceof ResponseInterface && method_exists($request, 'setHeader')) {
-            $request->setHeader(self::SCRIPT_NONCE_HEADER, $nonces['csp_script_nonce']);
-            $request->setHeader(self::STYLE_NONCE_HEADER, $nonces['csp_style_nonce']);
+        if (!$response instanceof ResponseInterface && $request instanceof RequestAttributesInterface) {
+            $request->setAttribute(self::ATTRIBUTE, $nonces);
         }
 
         return $nonces;
@@ -71,18 +72,53 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
     }
 
     /**
-     * @return array{csp_script_nonce: ?string, csp_style_nonce: ?string}|null
+     * The headers of the request are the choice of the visitor: a page has its own nonces, and only a part of it that
+     * XMLHttpRequest asks for, or an update of Livewire, has the ones of these headers.
+     *
+     * @return array{csp_script_nonce: string, csp_style_nonce: string}|null
+     */
+    private function getRequestNonces(RequestInterface $request, ?ResponseInterface $response): ?array
+    {
+        if ($request instanceof RequestAttributesInterface) {
+            /** @var array{csp_script_nonce: string, csp_style_nonce: string}|null $nonces */
+            $nonces = $request->getAttribute(self::ATTRIBUTE);
+
+            if (null !== $nonces) {
+                return $nonces;
+            }
+        }
+
+        // The answer to Livewire has no policy: a response that gets one is not an update
+        if (!$request->isXmlHttpRequest() && ($response instanceof ResponseInterface || !$request->hasHeader('X-Livewire'))) {
+            return null;
+        }
+
+        $nonces = $this->getHeaderNonces($request);
+
+        return null !== $nonces && $this->isNonce($nonces['csp_script_nonce']) && $this->isNonce($nonces['csp_style_nonce']) ? $nonces : null;
+    }
+
+    /**
+     * @return array{csp_script_nonce: string, csp_style_nonce: string}|null
      */
     private function getHeaderNonces(RequestInterface|ResponseInterface $object): ?array
     {
-        if ($object->hasHeader(self::SCRIPT_NONCE_HEADER) && $object->hasHeader(self::STYLE_NONCE_HEADER)) {
-            return [
-                'csp_script_nonce' => $object->getHeader(self::SCRIPT_NONCE_HEADER),
-                'csp_style_nonce' => $object->getHeader(self::STYLE_NONCE_HEADER),
-            ];
+        if (!$object->hasHeader(self::SCRIPT_NONCE_HEADER) || !$object->hasHeader(self::STYLE_NONCE_HEADER)) {
+            return null;
         }
 
-        return null;
+        return [
+            'csp_script_nonce' => (string) $object->getHeader(self::SCRIPT_NONCE_HEADER),
+            'csp_style_nonce' => (string) $object->getHeader(self::STYLE_NONCE_HEADER),
+        ];
+    }
+
+    /**
+     * @see https://www.w3.org/TR/CSP3/#grammardef-base64-value
+     */
+    private function isNonce(string $value): bool
+    {
+        return 1 === preg_match('/^[\w+\/-]+={0,2}$/D', $value);
     }
 
     private function cleanHeaders(ResponseInterface $response): void
