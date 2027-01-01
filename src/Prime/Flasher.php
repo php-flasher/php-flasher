@@ -18,7 +18,7 @@ final readonly class Flasher implements FlasherInterface
 {
     use ForwardsCalls;
 
-    public const VERSION = '2.6.5';
+    public const VERSION = '2.6.6';
 
     public function __construct(
         private string $default,
