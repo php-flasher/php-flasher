@@ -20,11 +20,7 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
 
     public function getNonces(RequestInterface $request, ?ResponseInterface $response = null): array
     {
-        if ($nonces = $this->getHeaderNonces($request)) {
-            return $nonces;
-        }
-
-        if ($response && $nonces = $this->getHeaderNonces($response)) {
+        if ($nonces = $this->getGivenNonces($request, $response)) {
             return $nonces;
         }
 
@@ -58,12 +54,25 @@ final class ContentSecurityPolicyHandler implements ContentSecurityPolicyHandler
         }
 
         // Given to us, they may be for a policy that is not in this response
-        $areGiven = null !== ($this->getHeaderNonces($request) ?? $this->getHeaderNonces($response));
+        $areGiven = null !== $this->getGivenNonces($request, $response);
 
         $nonces = $this->getNonces($request, $response);
         $this->cleanHeaders($response);
 
         return $this->updateCspHeaders($response, $nonces) || $areGiven ? $nonces : [];
+    }
+
+    /**
+     * A script of the page can ask for a part of it with the nonces of this page. The page itself always has new ones:
+     * the headers of its request are the choice of the visitor.
+     *
+     * @return array{csp_script_nonce: string, csp_style_nonce: string}|null
+     */
+    private function getGivenNonces(RequestInterface $request, ?ResponseInterface $response): ?array
+    {
+        $isPage = $response?->isHtml() && !$request->isXmlHttpRequest();
+
+        return ($isPage ? null : $this->getHeaderNonces($request)) ?? ($response ? $this->getHeaderNonces($response) : null);
     }
 
     /**

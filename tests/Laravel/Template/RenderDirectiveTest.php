@@ -393,6 +393,20 @@ final class RenderDirectiveTest extends TestCase
     }
 
     #[DataProvider('pageProvider')]
+    public function testVisitorDoesNotChooseTheNonceOfAPage(string $template): void
+    {
+        $this->withHeaders(['X-PHPFlasher-Script-Nonce' => 'chosen', 'X-PHPFlasher-Style-Nonce' => 'chosen']);
+
+        $response = $this->visit($template, fn () => $this->flasher()->success('Saved'), self::POLICY);
+        $this->assertScriptOfTheMessageHasTheNonce($response);
+        $this->assertStringNotContainsString('chosen', $response->getContent().$response->headers->get('Content-Security-Policy'));
+
+        $response = $this->visit($template, fn () => $this->flasher()->success('Saved'), path: '/no-policy');
+        $this->assertSame(['Saved'], $this->messages((string) $response->getContent()));
+        $this->assertStringNotContainsString('chosen', (string) $response->getContent());
+    }
+
+    #[DataProvider('pageProvider')]
     public function testPageWithAMessageIsKeptByNoCache(string $template): void
     {
         $headers = ['Cache-Control' => 'public, max-age=60, s-maxage=600', 'ETag' => '"page"'];

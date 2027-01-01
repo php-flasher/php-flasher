@@ -15,7 +15,7 @@
 * fix [Flasher] Show a message that is not valid UTF-8. The page, or the Livewire update, failed and its notifications were lost.
 * fix [Flasher] Remove the `Content-Length` header when a notification is added to the page. The end of the page was cut.
 * fix [Flasher] Keep each Content Security Policy of a response that has several.
-* fix [Flasher] Ignore the nonce headers of a request when their value is not a nonce.
+* fix [Flasher] Ignore the nonce headers of a request for a page, and when their value is not a nonce. They are only for a part of the page that a script asks for.
 * fix [Flasher] Mark a response `private` when a nonce is added to it or when it shows a notification, and remove its `ETag` and `Last-Modified` headers. With a notification, `max-age` becomes `no-cache`.
 * fix [Symfony] Keep the options of a configuration file when another file has a `flasher` section. The second one put the default values back.
 * fix [Symfony] Use the `criteria`, `presenter` and `context` of the `flasher` component. They were ignored.

@@ -64,6 +64,22 @@ final class SessionUsageTest extends TestCase
         $this->assertSame('max-age=3600, private', $response->headers->get('Cache-Control'));
     }
 
+    public function testVisitorDoesNotChooseTheNonceOfAPage(): void
+    {
+        $response = $this->visit(function (Request $request) {
+            // The headers that a browser sent
+            $this->assertSame('chosen', $request->headers->get('X-PHPFlasher-Script-Nonce'));
+            $this->flasher()->success('Saved');
+
+            return new Response(self::PAGE, 200, ['Content-Security-Policy' => "script-src 'self'"]);
+        }, ['HTTP_X_PHPFLASHER_SCRIPT_NONCE' => 'chosen', 'HTTP_X_PHPFLASHER_STYLE_NONCE' => 'chosen']);
+
+        $policy = (string) $response->headers->get('Content-Security-Policy');
+        $this->assertSame(1, preg_match("/^script-src 'self' 'unsafe-inline' 'nonce-([^']+)'$/", $policy, $matches));
+        $this->assertStringContainsString("nonce='$matches[1]'", (string) $response->getContent());
+        $this->assertStringNotContainsString('chosen', $policy.$response->getContent());
+    }
+
     public function testMessageOfANewVisitorIsShownAfterARedirect(): void
     {
         $redirect = $this->visit(function () {
@@ -141,9 +157,12 @@ final class SessionUsageTest extends TestCase
         $this->assertSame(['First', 'Second'], $messages);
     }
 
-    private function visit(\Closure $controller): Response
+    /**
+     * @param array<string, string> $server
+     */
+    private function visit(\Closure $controller, array $server = []): Response
     {
-        $request = Request::create('/', cookies: $this->cookies);
+        $request = Request::create('/', cookies: $this->cookies, server: $server);
         $request->attributes->set('_controller', $controller);
 
         $response = $this->kernel->handle($request);
