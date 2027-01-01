@@ -66,18 +66,20 @@ final class SessionUsageTest extends TestCase
 
     public function testVisitorDoesNotChooseTheNonceOfAPage(): void
     {
-        $response = $this->visit(function (Request $request) {
-            // The headers that a browser sent
-            $this->assertSame('chosen', $request->headers->get('X-PHPFlasher-Script-Nonce'));
-            $this->flasher()->success('Saved');
+        foreach (['chosen', "chosen' https://cdn.example.com 'unsafe-eval"] as $chosen) {
+            $response = $this->visit(function (Request $request) use ($chosen) {
+                // The headers that a browser sent
+                $this->assertSame($chosen, $request->headers->get('X-PHPFlasher-Script-Nonce'));
+                $this->flasher()->success('Saved');
 
-            return new Response(self::PAGE, 200, ['Content-Security-Policy' => "script-src 'self'"]);
-        }, ['HTTP_X_PHPFLASHER_SCRIPT_NONCE' => 'chosen', 'HTTP_X_PHPFLASHER_STYLE_NONCE' => 'chosen']);
+                return new Response(self::PAGE, 200, ['Content-Security-Policy' => "script-src 'self'"]);
+            }, ['HTTP_X_PHPFLASHER_SCRIPT_NONCE' => $chosen, 'HTTP_X_PHPFLASHER_STYLE_NONCE' => $chosen]);
 
-        $policy = (string) $response->headers->get('Content-Security-Policy');
-        $this->assertSame(1, preg_match("/^script-src 'self' 'unsafe-inline' 'nonce-([^']+)'$/", $policy, $matches));
-        $this->assertStringContainsString("nonce='$matches[1]'", (string) $response->getContent());
-        $this->assertStringNotContainsString('chosen', $policy.$response->getContent());
+            $policy = (string) $response->headers->get('Content-Security-Policy');
+            $this->assertSame(1, preg_match("/^script-src 'self' 'unsafe-inline' 'nonce-([0-9a-f]{32})'$/", $policy, $matches));
+            $this->assertStringContainsString("nonce='$matches[1]'", (string) $response->getContent());
+            $this->assertStringNotContainsString('chosen', (string) $response->getContent());
+        }
     }
 
     public function testMessageOfANewVisitorIsShownAfterARedirect(): void

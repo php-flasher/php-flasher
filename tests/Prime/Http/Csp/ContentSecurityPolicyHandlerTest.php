@@ -178,6 +178,7 @@ final class ContentSecurityPolicyHandlerTest extends TestCase
         $expected = $accepted ? [$script, $style] : ['abc', 'abc'];
 
         $this->assertSame($expected, array_values($this->cspHandler->getNonces($this->requestMock, $this->responseMock)));
+        $this->assertSame($expected, array_values($this->cspHandler->getNonces($this->requestMock)));
         // The application adds it to a policy of its own, that this one may not see
         $this->assertSame($accepted ? $expected : [], array_values($this->cspHandler->updateResponseHeaders($this->requestMock, $this->responseMock)));
     }
