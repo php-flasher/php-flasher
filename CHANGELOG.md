@@ -8,6 +8,7 @@
 * fix [Symfony] Open no session for a new visitor without notification. Each HTML page sent a session cookie to a new visitor, and a public page became private. When a cache holds a public page, a notification now waits for the next page the application renders.
 * fix [Flasher] Give the script printed by `@flasher_render`, `<x-flasher />` and `flasher_render()` the nonce of the Content Security Policy. The browser refused it, and no notification was shown.
 * fix [Flasher] Mark a response `private` when a nonce is added to its Content Security Policy.
+* fix [Flasher] Ignore the headers `X-PHPFlasher-Script-Nonce` and `X-PHPFlasher-Style-Nonce` of the request for a page. Only a request with `X-Requested-With: XMLHttpRequest` and a Livewire update can use them, with values that are nonces.
 * fix [Flasher] Show a notification of several hops once on each page. A page that prints the notifications in its template showed it twice.
 * fix [Flasher] Keep the default presets (`created`, `updated`, `saved` and `deleted`) when the application defines its own.
 * fix [Laravel] Send the notifications of a Livewire update when the component prints them in its view. They were lost.

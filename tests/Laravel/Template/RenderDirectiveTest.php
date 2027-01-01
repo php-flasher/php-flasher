@@ -71,6 +71,32 @@ final class RenderDirectiveTest extends TestCase
         $this->assertNotSame($nonces[0], $nonces[1]);
     }
 
+    #[DataProvider('chosenNonceProvider')]
+    public function testVisitorDoesNotChooseTheNonceOfAPage(string $template, string $chosen): void
+    {
+        $this->withHeaders(['X-PHPFlasher-Script-Nonce' => $chosen, 'X-PHPFlasher-Style-Nonce' => $chosen]);
+
+        $response = $this->visit($template, fn () => $this->flasher()->success('Saved'), ['Content-Security-Policy' => "script-src 'self'"]);
+
+        $html = (string) $response->getContent();
+        $policy = (string) $response->headers->get('Content-Security-Policy');
+        $this->assertSame(1, preg_match("/^script-src 'self' 'unsafe-inline' 'nonce-([0-9a-f]{32})'$/", $policy, $matches));
+        $this->assertStringContainsString("nonce='$matches[1]'", $html);
+        $this->assertSame(['Saved'], $this->messages($html));
+        $this->assertStringNotContainsString('chosen', $html);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function chosenNonceProvider(): iterable
+    {
+        foreach (['added to the page' => ['<p>Hello</p>'], ...iterator_to_array(self::templateProvider())] as $name => [$template]) {
+            yield "$name, a nonce" => [$template, 'chosen'];
+            yield "$name, a source of scripts" => [$template, "chosen' https://cdn.example.com 'unsafe-eval"];
+        }
+    }
+
     public function testNonceGivenInTheTemplateIsUsed(): void
     {
         $html = Blade::render("@flasher_render([], ['csp_script_nonce' => 'mine'])", deleteCachedView: true);
